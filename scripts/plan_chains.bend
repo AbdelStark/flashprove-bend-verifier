@@ -12,8 +12,8 @@ import ../src/weight_types.bend as G
 import ../src/weight_catalog.bend as W
 import ../src/hash_bytes.bend as H
 import ../src/commitment.bend as Cm
-import ./plan_frames_random.bend as R
-import ./plan_shapes_random.bend as Q
+import ../tests/plan_frames_random.bend as R
+import ../tests/plan_shapes_random.bend as Q
 import ../src/plan_account.bend as A
 import ../src/accounting_catalog.bend as Ac
 import ../src/plan_types.bend as Pt

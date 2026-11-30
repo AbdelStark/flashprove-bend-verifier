@@ -138,17 +138,17 @@ plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from th
 	@diff build/plan-shapes-reference.txt build/plan-shapes-random.txt && echo "plan-shapes-diff: the four bundled configurations and 4 perturbations agree with cp_verify"
 
 plan-chains-check: | bootstrap upstream  ## derive the bundled configurations' chains in Bend and compare their parameter bytes with the bundled files
-	@.toolchain/bend/bin/bend tests/plan_chains.bend > build/plan-chains.txt
+	@.toolchain/bend/bin/bend scripts/plan_chains.bend > build/plan-chains.txt
 	@python3 scripts/plan-chains-check.py < build/plan-chains.txt
 
 plan-chains-diff: | bootstrap upstream  ## derive the chains of 6 changed configurations in Bend and compare them with the pinned cp_verify's
 	@python3 scripts/plan-chains-reference.py 3 > build/plan-chains-reference.txt
-	@.toolchain/bend/bin/bend tests/plan_chains.bend 3 > build/plan-chains-changed.txt
+	@.toolchain/bend/bin/bend scripts/plan_chains.bend 3 > build/plan-chains-changed.txt
 	@python3 scripts/plan-chains-check.py --against build/plan-chains-reference.txt < build/plan-chains-changed.txt
 
 plan-chains-soak: | bootstrap upstream  ## the same on all 16 changed configurations
 	@python3 scripts/plan-chains-reference.py 8 > build/plan-chains-reference.txt
-	@.toolchain/bend/bin/bend tests/plan_chains.bend 8 > build/plan-chains-changed.txt
+	@.toolchain/bend/bin/bend scripts/plan_chains.bend 8 > build/plan-chains-changed.txt
 	@python3 scripts/plan-chains-check.py --against build/plan-chains-reference.txt < build/plan-chains-changed.txt
 
 plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
