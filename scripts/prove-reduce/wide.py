@@ -221,4 +221,14 @@ def mul_canonical({PARAMS}) ->
     {{Nat.is_le(Nat.add(Laws.value(q, Laws.mul_spec(h, q, a1, a0, b1, b0)), q), Nat.mul(q, q)) == True{{}} : Bool}}:
   Rd.reduce_canonical(q, e32, {XS})
 ''')
+
+# The field product with an explicit multiple of p: the reduction's witness.
+out.append(f'''def mulwit(+h: Nat, +q: Nat, +r32: Nat, +a1: U32, +a0: U32, +b1: U32, +b0: U32) -> Nat:
+  Rd.rwit(q, r32, {XS})
+
+def mul_cong_eq({PARAMS}) ->
+    {{Nat.add(Laws.wide_input(h, q, a1, a0, b1, b0), Nat.mul(q, mulwit(h, q, r32, a1, a0, b1, b0))) == Nat.add(Laws.value(q, Laws.mul_spec(h, q, a1, a0, b1, b0)), Nat.add(Nat.mul(q, Nat.mul(q, mulwit(h, q, r32, a1, a0, b1, b0))), mulwit(h, q, r32, a1, a0, b1, b0))) : Nat}}:
+  Rd.reduce_cong_eq(q, e32, r32, hq, {XS})
+''')
 open(sys.argv[1], 'w').write('\n'.join(out))
+
