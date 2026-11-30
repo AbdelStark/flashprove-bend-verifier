@@ -59,8 +59,8 @@ type W is Data:
 type P is Data:
   P{hi: U32, lo: U32}
 
-def mul32_at(+h: Nat, +a: U32, +b: U32) -> P:
-  P{mulhi_at(h, a, b), U32.mul(a, b)}
+def mul32(+a: U32, +b: U32) -> P:
+  P{mulhi(a, b), U32.mul(a, b)}
 
 # Carry the three middle columns of the product at radix q = 2^32.
 def Gl.wide.join_at(+q: Nat, p00: P, p01: P, p10: P, p11: P) -> W:
@@ -75,12 +75,8 @@ def Gl.wide.join_at(+q: Nat, p00: P, p01: P, p10: P, p11: P) -> W:
 def Gl.wide.join(p00: P, p01: P, p10: P, p11: P) -> W:
   Gl.wide.join_at(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), p00, p01, p10, p11)
 
-# The 128-bit product at half radix h = 2^16 and radix q = 2^32, both parameters for the laws.
-def Gl.wide_at(+h: Nat, +q: Nat, +a1: U32, +a0: U32, +b1: U32, +b0: U32) -> W:
-  Gl.wide.join_at(q, mul32_at(h, a0, b0), mul32_at(h, a0, b1), mul32_at(h, a1, b0), mul32_at(h, a1, b1))
-
 def Gl.wide(+a1: U32, +a0: U32, +b1: U32, +b0: U32) -> W:
-  Gl.wide_at(Nat.mul(256n, 256n), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), a1, a0, b1, b0)
+  Gl.wide.join(mul32(a0, b0), mul32(a0, b1), mul32(a1, b0), mul32(a1, b1))
 
 def Gl.reduce_wide(w: W) -> Gl:
   W{x3, x2, x1, x0} = w

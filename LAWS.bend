@@ -91,17 +91,27 @@ law reduce_congruent_at_radix:
 law half_radix:
   {Nat.mul(256n, 256n) == pow2(16n) : Nat}
 
-# The field product, as Gl.mul computes it: the four words of the 128-bit product Gl.wide_at, then
-# the reduction. Gl.mul is Gl.reduce_wide(Gl.wide(...)); Gl.wide calls Gl.wide_at and Gl.reduce
-# calls Gl.reduce_at, each with the literal radices, so mul_spec at those radices is Gl.mul by
-# reading three one-line definitions.
+# The 128-bit product as Gl.wide computes it, with its radices h = 2^16 and q = 2^32 as parameters:
+# mul32 pairs mulhi_at(h, a, b) with U32.mul(a, b), and Gl.wide.join_at carries the columns at q.
+# Gl.wide passes the literal radices through Gl.wide.join and mul32, so wide_spec at those radices is
+# Gl.wide by reading their one-line definitions. The runtime path keeps the literal radices: threading
+# them as parameters made the x86 build 60% slower.
+def mul32_spec(+h: Nat, +a: U32, +b: U32) -> Gl.P:
+  Gl.P{Gl.mulhi_at(h, a, b), U32.mul(a, b)}
+
+def wide_spec(+h: Nat, +q: Nat, +a1: U32, +a0: U32, +b1: U32, +b0: U32) -> Gl.W:
+  Gl.Gl.wide.join_at(q, mul32_spec(h, a0, b0), mul32_spec(h, a0, b1), mul32_spec(h, a1, b0), mul32_spec(h, a1, b1))
+
+# The field product, as Gl.mul computes it: the four words of the 128-bit product, then the
+# reduction. Gl.mul is Gl.reduce_wide(Gl.wide(...)) and Gl.reduce calls Gl.reduce_at with the
+# literal radix, so mul_spec at the literal radices is Gl.mul by reading those definitions.
 def spec_reduce(+q: Nat, w: Gl.W) -> Gl.Gl:
   match w:
     case Gl.W{x3, x2, x1, x0}:
       Gl.Gl.reduce_at(q, x3, x2, x1, x0)
 
 def mul_spec(+h: Nat, +q: Nat, a1: U32, a0: U32, b1: U32, b0: U32) -> Gl.Gl:
-  spec_reduce(q, Gl.Gl.wide_at(h, q, a1, a0, b1, b0))
+  spec_reduce(q, wide_spec(h, q, a1, a0, b1, b0))
 
 # The input of that reduction: the wide product's four words, read at radix q.
 def spec_input(+q: Nat, w: Gl.W) -> Nat:
@@ -110,7 +120,7 @@ def spec_input(+q: Nat, w: Gl.W) -> Nat:
       input(q, x3, x2, x1, x0)
 
 def wide_input(+h: Nat, +q: Nat, a1: U32, a0: U32, b1: U32, b0: U32) -> Nat:
-  spec_input(q, Gl.Gl.wide_at(h, q, a1, a0, b1, b0))
+  spec_input(q, wide_spec(h, q, a1, a0, b1, b0))
 
 # Product law 1. The 128-bit product is exact: its four words, read at radix q, are the product.
 law wide_exact:
