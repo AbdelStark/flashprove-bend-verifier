@@ -29,3 +29,11 @@ law borrow_exact:
   for +b: U32
   {Nat.add(U32.to_nat(U32.sub(a, b)), U32.to_nat(b))
     == Nat.add(U32.to_nat(a), Nat.mul(U32.to_nat(Gl.borrow(a, b)), pow2(32n))) : Nat}
+
+# The radix. Gl.reduce calls Gl.reduce_at with the radix written as (256 * 256) * (256 * 256), so
+# that laws about the reduction can be proven for Gl.reduce_at at an abstract radix. Bend 2.0.40's checker expands a closed numeral in unary,
+# even to compare two equal terms, so it cannot unfold Gl.reduce to that call: the link from
+# Gl.reduce to Gl.reduce_at is its one-line definition, checked by reading it. This law fixes
+# the radix that definition passes: (2^8)^4 = 2^32.
+law radix:
+  {Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)) == pow2(32n) : Nat}

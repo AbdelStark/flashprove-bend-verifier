@@ -30,17 +30,22 @@ def column(a: U32, b: U32, c: U32, carry_in: Nat) -> Nat:
 # Write q = 2^32. Since q² = q - 1 and q³ = -1 modulo p, the residue
 # before carrying is (x0 - x2 - x3) + q * (x1 + x2). Bias the low column
 # by 2q and the high column by q - 2 so both stay nonnegative.
-def Gl.reduce(x3: U32, +x2: U32, x1: U32, x0: U32) -> Gl:
-  +low = Nat.sub(Nat.add(U32.to_nat(x0), Nat.double(radix())), Nat.add(U32.to_nat(x2), U32.to_nat(x3)))
-  +high = Nat.add(Nat.add(U32.to_nat(x1), U32.to_nat(x2)), Nat.add(4294967294n, high_word(low)))
+# The radix is a parameter so that LAWS.bend can reason about an abstract
+# q: Bend's checker expands numerals in unary and cannot unfold 2^32.
+def Gl.reduce_at(+q: Nat, x3: U32, +x2: U32, x1: U32, x0: U32) -> Gl:
+  +low = Nat.sub(Nat.add(U32.to_nat(x0), Nat.double(q)), Nat.add(U32.to_nat(x2), U32.to_nat(x3)))
+  +high = Nat.add(Nat.add(U32.to_nat(x1), U32.to_nat(x2)), Nat.add(Nat.sub(q, 2n), Nat.div(low, q)))
   # Removing the high bias leaves (wrap - 1) extra q² units. Carry their
   # equivalent (wrap - 1) * (q - 1) into the two low limbs.
-  +wrap = high_word(high)
-  +corrected = Nat.sub(Nat.add(U32.to_nat(U32.from_nat(low)), Nat.add(radix(), 1n)), wrap)
+  +wrap = Nat.div(high, q)
+  +corrected = Nat.sub(Nat.add(U32.to_nat(U32.from_nat(low)), Nat.add(q, 1n)), wrap)
   +lo = U32.from_nat(corrected)
-  +hi = U32.sub(U32.add(U32.from_nat(high), U32.from_nat(Nat.add(wrap, high_word(corrected)))), 2)
+  +hi = U32.sub(U32.add(U32.from_nat(high), U32.from_nat(Nat.add(wrap, Nat.div(corrected, q)))), 2)
   +ge = Bool.to_u32(Bool.and(U32.is_eq(hi, 4294967295), U32.is_ne(lo, 0)))
   Gl{U32.and(hi, U32.sub(ge, 1)), U32.sub(lo, ge)}
+
+def Gl.reduce(x3: U32, +x2: U32, x1: U32, x0: U32) -> Gl:
+  Gl.reduce_at(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), x3, x2, x1, x0)
 
 # The 128-bit product of two 64-bit values in four limbs, x0 lowest.
 type W is Data:
