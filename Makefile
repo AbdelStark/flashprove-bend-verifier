@@ -34,7 +34,7 @@ docs-check:  ## mechanical anti-drift checks over the Markdown
 spikes: bootstrap upstream  ## time Bend kernels against C and Python references
 	@sh research/spikes/run.sh
 
-ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
+ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
 
 .PHONY: oracle generated-check
 
@@ -68,7 +68,7 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
-.PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff
+.PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff
 
 build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
 	@mkdir -p build
@@ -93,6 +93,18 @@ plan-codes-diff: build/plan-codes-reference build/plan-codes-random  ## compare 
 	@build/plan-codes-reference 10000 > build/plan-codes-reference.txt
 	@build/plan-codes-random 10000 > build/plan-codes-random.txt
 	@diff build/plan-codes-reference.txt build/plan-codes-random.txt && echo "plan-codes-diff: 15 functions agree on 10000 cases"
+
+build/plan-plans-reference: scripts/plan-plans-reference.cpp | upstream
+	@mkdir -p build
+	@$(CXX) -std=c++17 -O2 -DBLK_FIELD=2 -I .upstream/FlashProve/blocks $< -o $@
+
+build/plan-plans-random: tests/plan_plans_random.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend src/goldilocks.bend toolchain.lock | bootstrap
+	@.toolchain/bend/bin/bend tests/plan_plans_random.bend -o $@
+
+plan-plans-diff: build/plan-plans-reference build/plan-plans-random  ## compare the plan types with plan.h on 10,000 random plans
+	@build/plan-plans-reference 10000 > build/plan-plans-reference.txt
+	@build/plan-plans-random 10000 > build/plan-plans-random.txt
+	@diff build/plan-plans-reference.txt build/plan-plans-random.txt && echo "plan-plans-diff: 6 checksums agree on 10000 plans"
 
 
 plans:  ## extract the four configuration-bound public plan bundles offline
