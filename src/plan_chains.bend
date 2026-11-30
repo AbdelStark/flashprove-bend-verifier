@@ -761,3 +761,23 @@ def ranges_bytes(+s: C.Setting, +z: S.WfSized, +st: List<&2, IoppStage>, +k_col:
 def one_time_bytes(+p: P.Planned, +config: H.Bytes, +s: C.Setting, +codes: Codes, +S: LinShape, +z: S.WfSized, +st: List<&2, IoppStage>, +k_col: U32) -> H.Bytes:
   H.cat([plan_bytes(p), item("configuration", config), item("index-mask message", notice_bytes(ls_input(S))), item("ranges", ranges_bytes(s, z, st, k_col)),
     item("binding tree", H.cat([u32b(0), u32b(B.set_salt_bytes(s))])), item("codes", codes_bytes(codes)), item("the test on the table", lin_shape_bytes(S))])
+
+# --- files.h: merged, for the error accounting of one file
+
+def merged.place(+d: P.Draft, +depth: U32) -> P.Draft:
+  +s = P.Draft.set(d)
+  +d1 = B.plan_file_item(d, "place in the batch", "", P.MsgHead{}, [8], [])
+  +d2 = B.plan_file_item(d1, "salt of the place's leaf", "", P.MsgSalts{}, big(B.set_salt_bytes(s)), [1])
+  B.plan_file_item(d2, "path in the batch", "", P.MsgPaths{}, N.Big.mul(big(depth), big(B.set_digest_bytes(s))), big(depth))
+
+def merged.chains(cs: List<&2, P.Planned>, +d: P.Draft, +place: Bool, +depth: U32) -> P.Draft:
+  match cs:
+    case []: d
+    case c <> rest:
+      +d1 = B.plan_chain(d, c)
+      merged.chains(rest, Bool.pick(P.Draft, place, merged.place(d1, depth), d1), False{}, depth)
+
+# merged(s, {f}): f's head, its chains, and after the first chain its place in the batch.
+def merged(+s: C.Setting, +name: String, +head_words: U32, +cs: List<&2, P.Planned>, +place: Bool, +depth: U32) -> P.Planned:
+  +d = B.plan_file_item(P.Draft.begin_part(P.Draft.new(s, name), name), "head", "", P.MsgHead{}, big(U32.mul(4, head_words)), [])
+  P.Draft.finish(merged.chains(cs, d, place, depth))

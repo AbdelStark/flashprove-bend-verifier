@@ -1135,15 +1135,16 @@ def Draft.enter(+d: Draft, +r: PlanRound) -> Draft:
   +r1 = PlanRound.with_part(r, Draft.part(d))
   Draft.push_round(Draft.require_kind(d, r1), r1)
 
-def any_over.rounds(rs: List<&2, PlanRound>, +limit: N.Big) -> Bool:
+# Tail-recursive with the answer so far: an appended full-size chain has tens of thousands of rounds.
+def any_over.rounds(rs: List<&2, PlanRound>, +limit: N.Big, +acc: Bool) -> Bool:
   match rs:
-    case []: False{}
-    case +r <> rest: C.big_lt(limit, PlanRound.count(r)) || any_over.rounds(rest, limit)
+    case []: acc
+    case +r <> rest: any_over.rounds(rest, limit, acc || C.big_lt(limit, PlanRound.count(r)))
 
-def any_over.messages(ms: List<&2, PlanMessage>, +limit: N.Big) -> Bool:
+def any_over.messages(ms: List<&2, PlanMessage>, +limit: N.Big, +acc: Bool) -> Bool:
   match ms:
-    case []: False{}
-    case m <> rest: C.big_lt(limit, PlanMessage.count(m)) || any_over.messages(rest, limit)
+    case []: acc
+    case m <> rest: any_over.messages(rest, limit, acc || C.big_lt(limit, PlanMessage.count(m)))
 
 # The appended rounds and messages, newest first ahead of acc, under part and times.
 def append.rounds(rs: List<&2, PlanRound>, +part: U32, +times: N.Big, acc: List<&2, PlanRound>) -> List<&2, PlanRound>:
@@ -1162,7 +1163,7 @@ def Draft.append(+d: Draft, +o: Planned) -> Draft:
   +d1 = Bool.pick(Draft, U32.is_eq(Cause.index(Planned.cause(o)), 1), Draft.refuse(d0, Planned.why_not(o)), d0)
   +d2 = Bool.pick(Draft, same_setting(Draft.set(d1), Planned.set(o)), d1, Draft.refuse(d1, "rounds that were priced under another setting are appended"))
   +limit = quot(max64(), Draft.times(d2))
-  +over = any_over.rounds(Planned.rounds(o), limit) || any_over.messages(Planned.messages(o), limit)
+  +over = any_over.rounds(Planned.rounds(o), limit, False{}) || any_over.messages(Planned.messages(o), limit, False{})
   +d3 = Bool.pick(Draft, over, Draft.refuse(d2, "repeats of 2^64 times or more"), d2)
   +part = Draft.part(d3)
   +times = Draft.times(d3)

@@ -14,6 +14,9 @@ import ../src/hash_bytes.bend as H
 import ../src/commitment.bend as Cm
 import ./plan_frames_random.bend as R
 import ./plan_shapes_random.bend as Q
+import ../src/plan_account.bend as A
+import ../src/accounting_catalog.bend as Ac
+import ../src/plan_types.bend as Pt
 
 # Derives the LIN chains' parameter bytes of the bundled configurations from their public files;
 # scripts/plan-chains-check.py compares them with the bundled files byte for byte.
@@ -28,6 +31,27 @@ def block_log(f: Fr.Frame) -> U32:
 
 type Out is Data:
   Out{chain: String, bytes: H.Bytes}
+
+def limbs(xs: List<&2, U32>) -> String:
+  match xs:
+    case []: ""
+    case x <> rest: " " ++ U32.show(x) ++ limbs(rest)
+
+# A count below 2^32 (a round count): its low limb; a high limb would show as "big".
+def big_show(+x: N.Big) -> String:
+  match x:
+    case []: "0"
+    case a <> rest: Bool.pick(String, List.is_empty(&2, U32, rest), U32.show(a), "big")
+
+def maxima(ms: List<&2, A.Maximum>, +stage: String) -> String:
+  match ms:
+    case []: ""
+    case A.Maximum{w, N.Real{m, e}} <> rest: "bound " ++ stage ++ " " ++ U32.show(w) ++ " " ++ U32.show(U32.sub(0, e)) ++ limbs(m) ++ "\n" ++ maxima(rest, stage)
+
+# The lines of accounting-profile.inc, from Bend's accounting of one file.
+def acc_line(+stage: String, a: A.Accounting) -> String:
+  A.Accounting{_, _, _, _, _, target, _, rounds, _, _, _, by_work, third, johnson, _, ms} = a
+  stage ++ " " ++ U32.show(target) ++ " " ++ big_show(rounds) ++ " " ++ big_show(by_work) ++ " " ++ big_show(third) ++ " " ++ big_show(johnson) ++ "\n" ++ maxima(ms, stage)
 
 def out(+fixture: String, +chain: String, +bytes: H.Bytes) -> Out:
   Out{chain, bytes}
@@ -47,13 +71,19 @@ def chains(+fixture: String, +f: Fr.Frame, +y: G.Layout, z: S.Sized, +config: H.
   +ps = K.lb_S(pb)
   +ks = K.lb_S(kb)
   +lk = K.link_shape(s, f, T, link)
-  Bool.pick(List<&2, Out>, String.is_empty(why), [
+  +k1 = K.one_time_chain(s, T, kc, ks, once, ranges, wst, kcol)
+  +k2 = K.shared_chain(s, f, T, kc, ks, once, True{})
+  +k3 = K.second_chain(s, kc, ks, once, True{})
+  +e1 = K.entry_chain(s, f, T, K.lk_codes(lk), K.lk_S(lk), link)
+  +key = A.account(K.merged(s, "key", 2, [k1, k2, k3], True{}, 0), None{})
+  +leaf = A.account(K.merged(s, "entry", 2, [e1], False{}, 0), None{})
+  Bool.pick(List<&2, Out>, String.is_empty(why), [Out{"accounting", K.text(acc_line("key", key) ++ acc_line("leaf", leaf))},
     out(fixture, "proof.shared", K.shared_bytes(K.shared_chain(s, f, T, pc, ps, batch, False{}), config, pc, ps)),
     out(fixture, "proof.second", K.second_bytes(K.second_chain(s, pc, ps, batch, False{}), config)),
-    out(fixture, "key.one-time", K.one_time_bytes(K.one_time_chain(s, T, kc, ks, once, ranges, wst, kcol), config, s, kc, ks, ranges, wst, kcol)),
-    out(fixture, "key.shared", K.shared_bytes(K.shared_chain(s, f, T, kc, ks, once, True{}), config, kc, ks)),
-    out(fixture, "key.second", K.second_bytes(K.second_chain(s, kc, ks, once, True{}), config)),
-    out(fixture, "entry", K.entry_bytes(K.entry_chain(s, f, T, K.lk_codes(lk), K.lk_S(lk), link), config, K.lk_codes(lk), K.lk_S(lk)))],
+    out(fixture, "key.one-time", K.one_time_bytes(k1, config, s, kc, ks, ranges, wst, kcol)),
+    out(fixture, "key.shared", K.shared_bytes(k2, config, kc, ks)),
+    out(fixture, "key.second", K.second_bytes(k3, config)),
+    out(fixture, "entry", K.entry_bytes(e1, config, K.lk_codes(lk), K.lk_S(lk)))],
     [Out{"refused", K.text(why)}])
 
 # Prints a chain's bytes in lines of at most 4096 bytes: the JS lane cannot print one string of megabytes.
