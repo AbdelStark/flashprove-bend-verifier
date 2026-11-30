@@ -88,31 +88,44 @@ def req_links(+gs: List<&2, L.Group>) -> List<&2, List<&2, Msg>>:
 
 # A kept oracle message: its main rows and the segments it is still kept for.
 type Alive is Data:
-  Alive{main: N.Big, left: U32}
+  Alive{main: N.Big, deg: U32, left: U32}
+
+# A kept target: its main rows and their degree.
+type Kept is Data:
+  Kept{main: N.Big, deg: U32}
+
+def kept_rows(xs: List<&2, Kept>, +acc: N.Big) -> N.Big:
+  match xs:
+    case []: acc
+    case Kept{m, _} <> rest: kept_rows(rest, add(acc, m))
 
 # ReqGroup: k, h and the main rows of each kept target (all have the request's answers).
 type RGroup is Data:
-  RGroup{k: U32, h: U32, kept: List<&2, N.Big>}
+  RGroup{k: U32, h: U32, kept: List<&2, Kept>}
 
 def rg_k(g: RGroup) -> U32:
   RGroup{k, _, _} = g
   k
 
-def rg_kept(g: RGroup) -> List<&2, N.Big>:
+def rg_h(g: RGroup) -> U32:
+  RGroup{_, h, _} = g
+  h
+
+def rg_kept(g: RGroup) -> List<&2, Kept>:
   RGroup{_, _, x} = g
   x
 
 # The alive messages that enter a group: those kept again, and the main rows of those that end.
 type Entered is Data:
-  Entered{still: List<&2, Alive>, main: N.Big, kept: List<&2, N.Big>}
+  Entered{still: List<&2, Alive>, main: N.Big, kept: List<&2, Kept>}
 
-def enter.go(xs: List<&2, Alive>, +still: List<&2, Alive>, +main: N.Big, +kept: List<&2, N.Big>) -> Entered:
+def enter.go(xs: List<&2, Alive>, +still: List<&2, Alive>, +main: N.Big, +kept: List<&2, Kept>) -> Entered:
   match xs:
-    case []: Entered{List.reverse(&2, Alive, still), main, List.reverse(&2, N.Big, kept)}
-    case Alive{+m, +left} <> rest:
+    case []: Entered{List.reverse(&2, Alive, still), main, List.reverse(&2, Kept, kept)}
+    case Alive{+m, +deg, +left} <> rest:
       +again = U32.is_lt(1, left)
-      enter.go(rest, Bool.pick(List<&2, Alive>, again, Alive{m, U32.sub(left, 1)} <> still, still),
-        Bool.pick(N.Big, again, main, add(main, block(m))), m <> kept)
+      enter.go(rest, Bool.pick(List<&2, Alive>, again, Alive{m, deg, U32.sub(left, 1)} <> still, still),
+        Bool.pick(N.Big, again, main, add(main, block(m))), Kept{m, deg} <> kept)
 
 type Sent is Data:
   Sent{alive: List<&2, Alive>, main: N.Big, mask: N.Big}
@@ -120,12 +133,12 @@ type Sent is Data:
 def send.go(ms: List<&2, Msg>, +alive: List<&2, Alive>, +main: N.Big, +mask: N.Big) -> Sent:
   match ms:
     case []: Sent{List.reverse(&2, Alive, alive), main, mask}
-    case Msg{+m, _, +z, _, +life} <> rest:
+    case Msg{+m, +deg, +z, _, +life} <> rest:
       +kept = U32.is_ne(life, 0)
-      send.go(rest, Bool.pick(List<&2, Alive>, kept, Alive{m, life} <> alive, alive),
+      send.go(rest, Bool.pick(List<&2, Alive>, kept, Alive{m, deg, life} <> alive, alive),
         Bool.pick(N.Big, kept, main, add(main, block(m))), add(mask, block(z)))
 
-def group.of(+s: Sent, +kept: List<&2, N.Big>) -> RGroup:
+def group.of(+s: Sent, +kept: List<&2, Kept>) -> RGroup:
   Sent{_, main, mask} = s
   +h = C.ceil_log2(mask)
   RGroup{B.u32_max(B.u32_max(C.ceil_log2(main), h), 1), h, kept}
@@ -138,7 +151,7 @@ def groups.step(e: Entered, +msgs: List<&2, Msg>, +carried: Bool) -> Sent:
   Entered{still, main, _} = e
   send.go(msgs, List.reverse(&2, Alive, still), add(main, Bool.pick(N.Big, carried, [2], [])), [])
 
-def entered_kept(e: Entered) -> List<&2, N.Big>:
+def entered_kept(e: Entered) -> List<&2, Kept>:
   Entered{_, _, k} = e
   k
 
@@ -176,26 +189,26 @@ def sum(xs: List<&2, N.Big>, +acc: N.Big) -> N.Big:
 type Load is Data:
   Load{k: U32, slots: N.Big, cube: U32, rows: N.Big, rows_a_draw: N.Big}
 
-def next_kept(gs: List<&2, RGroup>) -> List<&2, N.Big>:
+def next_kept(gs: List<&2, RGroup>) -> List<&2, Kept>:
   match gs:
     case []: []
     case g <> _: rg_kept(g)
 
 # One group of req_load's loop. `first`: l == 0; `ms`: the segment's messages (None for the last
 # test's group).
-def load.group(+g: RGroup, +after: List<&2, N.Big>, +ms: Maybe<&2, List<&2, Msg>>, +first: Bool, +answers: U32, +log_ell: U32, +log_zk: U32, x: Load) -> Load:
+def load.group(+g: RGroup, +after: List<&2, Kept>, +ms: Maybe<&2, List<&2, Msg>>, +first: Bool, +answers: U32, +log_ell: U32, +log_zk: U32, x: Load) -> Load:
   RGroup{gk, _, +kept} = g
   Load{+k, +slots, +cubes, +rows, +draw} = x
   +msgs = Maybe.default(&2, List<&2, Msg>, ms, [])
   +seg = Bool.not(Maybe.is_none(&2, List<&2, Msg>, ms))
-  +nkept = U32.from_nat(List.length(&2, N.Big, kept))
+  +nkept = U32.from_nat(List.length(&2, Kept, kept))
   +nmsgs = U32.from_nat(List.length(&2, Msg, msgs))
   +own = Bool.pick(N.Big, seg, [1], [])
   +carried = Bool.pick(N.Big, first, [], big(U32.add(1, answers)))
   +r = add(add(add(own, carried), N.Big.mul(big(nkept), big(U32.mul(2, answers)))), N.Big.mul(big(nmsgs), big(answers)))
   +c0 = Bool.pick(U32, first, cubes, B.u32_max(cubes, cube([2], [], log_ell, log_zk)))
-  Load{B.u32_max(k, gk), big_max(slots, B.pow2_at_least(add([1], sum(after, [])))), msgs.cube(msgs, log_ell, log_zk, c0),
-    big_max(rows, r), Bool.pick(N.Big, first, draw, big_max(draw, add([3], sum(kept, []))))}
+  Load{B.u32_max(k, gk), big_max(slots, B.pow2_at_least(add([1], kept_rows(after, [])))), msgs.cube(msgs, log_ell, log_zk, c0),
+    big_max(rows, r), Bool.pick(N.Big, first, draw, big_max(draw, add([3], kept_rows(kept, []))))}
 
 def load.go(gs: List<&2, RGroup>, +ls: List<&2, List<&2, Msg>>, +first: Bool, +answers: U32, +log_ell: U32, +log_zk: U32, x: Load) -> Load:
   match gs:
@@ -335,10 +348,10 @@ type Part is Data:
 
 # WfLookup, as far as sizing reads it.
 type Lookup is Data:
-  Lookup{d: U32, mu: U32, live: U32, parts: List<&2, Part>}
+  Lookup{d: U32, mu: U32, live: U32, parts: List<&2, Part>, digits: U32}
 
 def lk_parts(l: Lookup) -> List<&2, Part>:
-  Lookup{_, _, _, p} = l
+  Lookup{_, _, _, p, _} = l
   p
 
 # wf_parts_of: how many parts wf_cut would make.
@@ -434,10 +447,10 @@ def wf_planes_of(+ps: List<&2, Part>, +k_col: U32) -> U32:
 type Lines is Data:
   Lines{k_col: U32, matrix_rows: N.Big, lookups: List<&2, Lookup>, group: F.Line, fault: String}
 
-def lines.planes(+ps: List<&2, Part>, +d: U32, +k_col: U32) -> Lookup:
+def lines.planes(+ps: List<&2, Part>, +d: U32, +k_col: U32, +digits: U32) -> Lookup:
   +planes = wf_planes_of(ps, k_col)
   +mu = B.u32_max(1, C.ceil_log2(big(planes)))
-  Lookup{d, mu, Bool.pick(U32, U32.is_eq(planes, U32.shln(1, U32.to_nat(mu))), 0, planes), ps}
+  Lookup{d, mu, Bool.pick(U32, U32.is_eq(planes, U32.shln(1, U32.to_nat(mu))), 0, planes), ps, digits}
 
 # One look-up of wf_lines: its parts (none if part_log is too small) and any new fault.
 type LookupF is Data:
@@ -450,7 +463,7 @@ def lines.lookup(+s: ShapeLookup, +part_log: U32, +k_col: U32, +fault: String) -
   +lp = U32.sub(part_log, dg)
   +many = fits && C.big_lt([256], wf_parts_of(entries, lp, lra))
   +ps = Bool.pick(List<&2, Part>, fits && Bool.not(many), wf_cut(entries, lp, lra), [])
-  LookupF{lines.planes(ps, d, k_col), Bool.pick(String, many, "a look-up would have more than 256 parts: the line ranges-part is too small for this matrix", fault)}
+  LookupF{lines.planes(ps, d, k_col, digits), Bool.pick(String, many, "a look-up would have more than 256 parts: the line ranges-part is too small for this matrix", fault)}
 
 type LinesF is Data:
   LinesF{ls: List<&2, Lookup>, fault: String}
@@ -482,7 +495,7 @@ def wf_lines(+shape: WfShape, +group: F.Line, +part_log: U32) -> Lines:
 # --- the counts of lkp.h, wf.h, send.h and batt.h that sizing reads
 
 def planes_of(+l: Lookup) -> U32:
-  Lookup{_, mu, live, _} = l
+  Lookup{_, mu, live, _, _} = l
   Bool.pick(U32, U32.is_zero(live), U32.shln(1, U32.to_nat(mu)), live)
 
 def part_bits(ps: List<&2, Part>, +k_col: U32) -> List<&2, U32>:
@@ -502,7 +515,7 @@ def u32s.levels(xs: List<&2, U32>, +acc: N.Big) -> N.Big:
 
 # lkp_masks - lkp_key_masks: the entries of WF's own mask rows that one look-up takes.
 def own_masks(+l: Lookup, +k_col: U32) -> N.Big:
-  Lookup{+d, +mu, _, +ps} = l
+  Lookup{+d, +mu, _, +ps, _} = l
   +bits = part_bits(ps, k_col)
   +n = U32.from_nat(List.length(&2, Part, ps))
   +levels = u32s.levels(bits, [])
@@ -521,7 +534,7 @@ def lookups.rows(ls: List<&2, Lookup>, +k_col: U32, +acc: N.Big) -> N.Big:
   match ls:
     case []: acc
     case +l <> rest:
-      Lookup{+d, _, _, +ps} = l
+      Lookup{+d, _, _, +ps, _} = l
       +n = U32.from_nat(List.length(&2, Part, ps))
       +r = add(big(U32.add(U32.add(U32.sub(planes_of(l), 1), U32.sub(n, 1)), U32.add(d, 4))), u32s.sum(part_bits(ps, k_col), []))
       lookups.rows(rest, k_col, add(acc, r))
@@ -576,7 +589,7 @@ def blocks.go(ls: List<&2, Lookup>) -> List<&2, U32>:
   match ls:
     case []: []
     case +l <> rest:
-      Lookup{+d, _, _, _} = l
+      Lookup{+d, _, _, _, _} = l
       List.append(&2, U32, plus_all(live.go(64n, 0, planes_of(l)), d), blocks.go(rest))
 
 # A stable sort by bits, the largest first.
@@ -606,6 +619,328 @@ def layout.rows(bs: List<&2, U32>, +ell: N.Big, +row: N.Big, +place: N.Big, +lon
 def wf_layout(+ls: List<&2, Lookup>, +ell: N.Big) -> End:
   layout.rows(List.reverse(&2, U32, sort(List.reverse(&2, U32, blocks.go(ls)))), ell, [], [], False{})
 
+# --- iopp.h, req.h: the checks after sizing that need no oracle message's layout
+
+def code_ell(c: C.CodeSize) -> N.Big:
+  C.CodeSize{_, _, ell, _, _} = c
+  ell
+
+def code_r(c: C.CodeSize) -> N.Big:
+  C.CodeSize{_, _, _, r, _} = c
+  r
+
+def code_log_n(c: C.CodeSize) -> U32:
+  C.CodeSize{_, n, _, _, _} = c
+  n
+
+def power_of_two(+x: N.Big) -> Bool:
+  Bool.not(C.big_zero(x)) && C.big_eq(N.Big.two_to(C.ceil_log2(x)), x)
+
+def first_of(xs: List<&2, String>) -> String:
+  match xs:
+    case []: ""
+    case +x <> rest: Bool.pick(String, String.is_empty(x), first_of(rest), x)
+
+def iopp.after(prev: Maybe<&2, B.Stage>, +own: String, +c: C.CodeSize, +zk: C.CodeSize, +k: U32, +h: U32, +answers: U32) -> String:
+  match prev:
+    case None{}: own
+    case Some{+p}:
+      +pc = B.g_main(B.st_g(p))
+      +pzk = B.g_mask(B.st_g(p))
+      +room = C.u64(N.Big.shl(code_ell(zk), h))
+      +carried = add(add(add(code_ell(pzk), code_ell(pzk)), code_r(pc)), add(code_r(pzk), code_r(pzk)))
+      first_of([own,
+        Bool.pick(String, Bool.not(C.big_eq(C.u64(N.Big.shl(code_ell(c), k)), code_ell(pc))), "the folded main message does not fill the main rows exactly", ""),
+        Bool.pick(String, C.big_lt(room, add(carried, big(answers))), "the mask rows have no room for masks, randomness and pad", ""),
+        Bool.pick(String, C.big_lt(code_ell(zk), big(answers)), "a mask row is shorter than the pad", "")])
+
+# One stage of iopp_fault; `prev` the stage before it, if any.
+def iopp.stage(+x: B.Stage, prev: Maybe<&2, B.Stage>, +last: Bool, +answers: U32) -> String:
+  +g = B.st_g(x)
+  +c = B.g_main(g)
+  +zk = B.g_mask(g)
+  +k = B.g_k(g)
+  +h = B.g_h(g)
+  +own = first_of([
+    Bool.pick(String, Bool.not(F.code_ok(c)) || Bool.not(F.code_ok(zk)), "the stage's numbers are not a code", ""),
+    Bool.pick(String, Bool.not(power_of_two(code_ell(c))) || Bool.not(power_of_two(code_ell(zk))), "a message length is no power of two", ""),
+    Bool.pick(String, U32.is_lt(code_log_n(c), code_log_n(zk)), "the mask code is longer than the main code", ""),
+    Bool.pick(String, U32.is_lt(60, k) || U32.is_lt(k, h), "too many row variables, or more mask rows than main rows", ""),
+    Bool.pick(String, Bool.not(last) && U32.is_lt(k, 1), "a stage but the last has no row variable", ""),
+    Bool.pick(String, Bool.not(last) && C.big_lt(code_ell(zk), big(U32.sub(U32.add(U32.mul(2, k), 1), h))), "the mask rows are too short for the hiding polynomial of the fold", ""),
+    Bool.pick(String, last && U32.is_ne(k, 0), "the last stage has more than one main row", "")])
+  iopp.after(prev, own, c, zk, k, h, answers)
+
+def iopp.go(xs: List<&2, B.Stage>, prev: Maybe<&2, B.Stage>, +answers: U32) -> String:
+  match xs:
+    case []: ""
+    case +x <> +rest:
+      +here = iopp.stage(x, prev, List.is_empty(&2, B.Stage, rest), answers)
+      Bool.pick(String, String.is_empty(here), iopp.go(rest, Some{x}, answers), here)
+
+# iopp_fault: "" for null. The stages carry their codes, which iopp_stages would number.
+def iopp_fault(+xs: List<&2, B.Stage>, +answers: U32) -> String:
+  Bool.pick(String, Nat.is_lt(List.length(&2, B.Stage, xs), 2n), "a proximity test has fewer than two stages",
+    Bool.pick(String, U32.is_lt(answers, 1), "the oracle message of a switch has no answer to its sample", iopp.go(xs, None{}, answers)))
+
+# public_fault(ReqMessage) and the checks of req_shape_fault on each message. l: the segment's
+# number; nl: the number of segments.
+def req.msg(+m: Msg, +l: Nat, +nl: Nat) -> String:
+  Msg{+main, _, +mask, +moment, +life} = m
+  +most = N.Big.two_to(20)
+  first_of([
+    Bool.pick(String, C.big_zero(main) && C.big_zero(mask), "an oracle message of the link has no rows", ""),
+    Bool.pick(String, C.big_lt(most, main) || C.big_lt(most, mask), "an oracle message of the link has more than 2^20 rows", ""),
+    Bool.pick(String, U32.is_ne(life, 0) && (C.big_zero(main) || Bool.not(C.big_zero(mask))), "a kept oracle message has no main rows, or has mask rows", ""),
+    Bool.pick(String, U32.is_ne(life, 0) && U32.is_ne(moment, 0), "a kept oracle message does not go in its link's first prover message", ""),
+    Bool.pick(String, Nat.is_le(nl, Nat.add(l, U32.to_nat(life))), "an oracle message is kept beyond the last link", "")])
+
+# public_fault(ReqLink) and the per-message checks, message by message.
+def req.msgs(ms: List<&2, Msg>, +moment: U32, +l: Nat, +nl: Nat) -> String:
+  match ms:
+    case []: ""
+    case +m <> rest:
+      Msg{_, _, _, +mm, _} = m
+      +next = U32.add(moment, 1)
+      +order = Bool.pick(String, U32.is_ne(mm, moment) && U32.is_ne(mm, next), "the link's oracle messages do not come by moment, or a moment is empty", "")
+      +here = first_of([order, req.msg(m, l, nl)])
+      Bool.pick(String, String.is_empty(here), req.msgs(rest, Bool.pick(U32, U32.is_eq(mm, moment), moment, next), l, nl), here)
+
+def first_moment(ms: List<&2, Msg>) -> U32:
+  match ms:
+    case []: 1
+    case Msg{_, _, _, m, _} <> _: m
+
+def folds(ms: List<&2, Msg>) -> Bool:
+  match ms:
+    case []: False{}
+    case Msg{+main, _, _, _, +life} <> rest: (Bool.not(C.big_zero(main)) && U32.is_zero(life)) || folds(rest)
+
+def req.links(ls: List<&2, List<&2, Msg>>, +l: Nat, +nl: Nat) -> String:
+  match ls:
+    case []: ""
+    case +ms <> rest:
+      +here = first_of([
+        Bool.pick(String, U32.is_ne(first_moment(ms), 0), "the link has no oracle message at its first moment", ""),
+        req.msgs(ms, 0, l, nl),
+        Bool.pick(String, Nat.is_eq(l, 0n) && Bool.not(folds(ms)), "the first link has no main row that its closing could fold", "")])
+      Bool.pick(String, String.is_empty(here), req.links(rest, Nat.add(l, 1n), nl), here)
+
+def groups.big(gs: List<&2, RGroup>) -> Bool:
+  match gs:
+    case []: False{}
+    case [_]: False{}
+    case RGroup{k, _, _} <> rest: U32.is_lt(60, k) || groups.big(rest)
+
+def stages.public(xs: List<&2, B.Stage>) -> Bool:
+  match xs:
+    case []: False{}
+    case +x <> rest:
+      +g = B.st_g(x)
+      U32.is_lt(60, B.g_k(g)) || U32.is_lt(B.g_k(g), B.g_h(g)) || stages.public(rest)
+
+def last_group(gs: List<&2, RGroup>, +acc: RGroup) -> RGroup:
+  match gs:
+    case []: acc
+    case +g <> rest: last_group(rest, g)
+
+def first_stage_g(xs: List<&2, B.Stage>) -> B.GroupSize:
+  match xs:
+    case []: B.GroupSize.make("", B.cs_none(), B.cs_none(), 0, 0)
+    case x <> _: B.st_g(x)
+
+# req_shape_fault, without the at_start message's checks (it is LIN's index-mask message: mask rows
+# alone, sampled with the request's answers, in the next leaf class, by construction).
+def req_shape_fault(+ls: List<&2, List<&2, Msg>>, +gs: List<&2, RGroup>, +last: List<&2, B.Stage>) -> String:
+  +nl = List.length(&2, List<&2, Msg>, ls)
+  +lg = last_group(gs, RGroup{0, 0, []})
+  +lk = rg_k(lg)
+  +lh = rg_h(lg)
+  +g0 = first_stage_g(last)
+  first_of([
+    Bool.pick(String, Nat.is_eq(nl, 0n), "the request has no link", ""),
+    req.links(ls, 0n, nl),
+    Bool.pick(String, groups.big(gs), "the link's group has too many rows", ""),
+    Bool.pick(String, Nat.is_lt(List.length(&2, B.Stage, last), 2n), "a proximity test has fewer than two stages", ""),
+    Bool.pick(String, stages.public(last), "too many row variables, or more mask rows than main rows", ""),
+    Bool.pick(String, U32.is_ne(B.g_k(g0), lk) || U32.is_ne(B.g_h(g0), lh), "the last test's first stage is not the group of the last carrying oracle message", "")])
+
+def carried.kept(xs: List<&2, Kept>, +r: N.Big, +answers: U32, +acc: N.Big) -> N.Big:
+  match xs:
+    case []: acc
+    case Kept{+m, +deg} <> rest: carried.kept(rest, r, answers, add(add(acc, N.Big.mul(m, r)), big(U32.mul(answers, Bool.pick(U32, U32.is_eq(deg, 1), 3, 1)))))
+
+# req_fault's checks on each segment's group against the codes.
+def req.closings(gs: List<&2, RGroup>, +c: C.CodeSize, +zk: C.CodeSize, +answers: U32) -> String:
+  match gs:
+    case []: ""
+    case [_]: ""
+    case RGroup{+k, +h, _} <> +rest:
+      +base = add(add(add(code_ell(zk), code_ell(zk)), code_r(c)), add(add(code_r(zk), code_r(zk)), big(answers)))
+      +carried = carried.kept(rg_kept(Maybe.default(&2, RGroup, List.head(&2, RGroup, rest), RGroup{0, 0, []})), code_r(c), answers, base)
+      +here = first_of([
+        Bool.pick(String, C.big_lt(code_ell(zk), big(U32.sub(U32.add(U32.mul(2, k), 1), h))), "the mask rows are too short for the hiding polynomial of the link's closing", ""),
+        Bool.pick(String, C.big_lt(code_ell(c), carried), "what the link's closing carries on does not fit one row", "")])
+      Bool.pick(String, String.is_empty(here), req.closings(rest, c, zk, answers), here)
+
+# req_fault: "" for null. The segments' codes are the last test's first stage's (iopp_stages gives
+# them the number 0, and the request names that number).
+def req_fault(+ls: List<&2, List<&2, Msg>>, +last: List<&2, B.Stage>, +answers: U32) -> String:
+  +gs = req_groups(ls)
+  +g0 = first_stage_g(last)
+  +c = B.g_main(g0)
+  +zk = B.g_mask(g0)
+  first_of([req_shape_fault(ls, gs, last),
+    Bool.pick(String, C.big_le(code_ell(c), big(answers)) || C.big_le(code_ell(zk), big(answers)), "more answers to a sample than a row has places", ""),
+    req.closings(gs, c, zk, answers), iopp_fault(last, answers)])
+
+# --- wf.h: wf_fault, on the sized look-ups and the solved stages
+
+def runs.public(rs: List<&2, Run>, +size: N.Big, +upto: N.Big, +one: Bool) -> String:
+  match rs:
+    case []: Bool.pick(String, C.big_zero(upto), "a part covers no place", "")
+    case Run{+fp, _, +pl, +st} <> rest:
+      +here = first_of([
+        Bool.pick(String, C.big_zero(pl), "a run covers no place", ""),
+        Bool.pick(String, C.big_lt(fp, upto) || C.big_le(size, fp), "a part's runs overlap, are not in rising order, or begin beyond the part", ""),
+        Bool.pick(String, C.big_lt(N.Big.sub(size, fp), pl), "a run reaches beyond its part", "")])
+      Bool.pick(String, String.is_empty(here), runs.public(rest, size, add(fp, pl), one), here)
+
+def runs.strides(rs: List<&2, Run>, +one: Bool) -> String:
+  match rs:
+    case []: ""
+    case Run{_, _, _, +st} <> rest:
+      +here = Bool.pick(String, one && Bool.not(C.big_zero(st)), "a run has a stride where a key has one digit",
+        Bool.pick(String, Bool.not(one) && C.big_zero(st), "the digits of a key lie in one row", ""))
+      Bool.pick(String, String.is_empty(here), runs.strides(rest, one), here)
+
+def parts.public(ps: List<&2, Part>, +one: Bool) -> String:
+  match ps:
+    case []: ""
+    case Part{+lp, +rs} <> rest:
+      +here = Bool.pick(String, U32.is_lt(40, lp), "a part has too many places",
+        first_of([runs.public(rs, N.Big.two_to(lp), [], one), runs.strides(rs, one)]))
+      Bool.pick(String, String.is_empty(here), parts.public(rest, one), here)
+
+def lookups.public(ls: List<&2, Lookup>) -> String:
+  match ls:
+    case []: ""
+    case +l <> rest:
+      Lookup{+d, +mu, +live, +ps, +digits} = l
+      +planes = Bool.pick(U32, U32.is_zero(live), U32.shln(1, U32.to_nat(U32.min(mu, 6))), live)
+      +here = first_of([
+        Bool.pick(String, U32.is_lt(mu, 1) || U32.is_lt(6, mu) || U32.is_le(U32.shln(1, U32.to_nat(U32.min(mu, 31))), live) || U32.is_lt(planes, 2) ||
+          U32.is_lt(62, planes) || U32.is_lt(d, 1) || U32.is_le(64, U32.add(d, planes)), "a look-up's table or planes are not admitted", ""),
+        Bool.pick(String, U32.is_zero(digits) || List.is_empty(&2, Part, ps), "a look-up without a digit or without a part", ""),
+        parts.public(ps, U32.is_eq(digits, 1))])
+      Bool.pick(String, String.is_empty(here), lookups.public(rest), here)
+
+def runs.matrix(rs: List<&2, Run>, +rows: N.Big, +digits: U32) -> Bool:
+  match rs:
+    case []: False{}
+    case Run{_, +fr, +pl, +st} <> rest:
+      +beyond = C.big_lt(rows, st) || C.big_le(rows, fr) || C.big_lt(N.Big.sub(rows, fr), pl) ||
+        C.big_lt(N.Big.sub(N.Big.sub(rows, fr), pl), N.Big.mul(big(U32.sub(digits, 1)), st))
+      beyond || runs.matrix(rest, rows, digits)
+
+def parts.keys(ps: List<&2, Part>, +k_col: U32, +rows: N.Big, +digits: U32, +planes: U32, +keys: N.Big) -> String:
+  match ps:
+    case []: ""
+    case Part{+lp, +rs} <> rest:
+      +v = U32.add(lp, k_col)
+      +keys1 = add(keys, N.Big.two_to(v))
+      +here = first_of([
+        Bool.pick(String, U32.is_lt(v, 1) || U32.is_le(planes, v), "a part has no key, or more keys than a multiplicity can count", ""),
+        Bool.pick(String, U32.is_le(9, k_col) && U32.is_le(v, 9), "the order of the last key level names a variable that a part has not", ""),
+        Bool.pick(String, runs.matrix(rs, rows, digits), "a run's places reach beyond the matrix", ""),
+        Bool.pick(String, Bool.not(C.big_zero(N.Big.shr(keys1, planes))), "a look-up has more keys than a multiplicity can count", "")])
+      Bool.pick(String, String.is_empty(here), parts.keys(rest, k_col, rows, digits, planes, keys1), here)
+
+def lookups.keys(ls: List<&2, Lookup>, +k_col: U32, +rows: N.Big) -> String:
+  match ls:
+    case []: ""
+    case +l <> rest:
+      Lookup{_, _, _, +ps, +digits} = l
+      +here = parts.keys(ps, k_col, rows, digits, planes_of(l), [])
+      Bool.pick(String, String.is_empty(here), lookups.keys(rest, k_col, rows), here)
+
+# wf_covers_all_rows: the stretches [first_row, first_row + places) of a one-digit look-up's runs,
+# sorted, cover rows 0 .. rows - 1.
+def run_row(r: Run) -> N.Big:
+  Run{_, x, _, _} = r
+  x
+
+def run_places(r: Run) -> N.Big:
+  Run{_, _, x, _} = r
+  x
+
+def stretch.insert(+x: Run, xs: List<&2, Run>) -> List<&2, Run>:
+  match xs:
+    case []: [x]
+    case +y <> +rest:
+      +a = run_row(x)
+      +b = run_places(x)
+      +c = run_row(y)
+      +e = run_places(y)
+      +before = C.big_lt(a, c) || (C.big_eq(a, c) && C.big_le(add(a, b), add(c, e)))
+      Bool.pick(List<&2, Run>, before, x <> y <> rest, y <> stretch.insert(x, rest))
+
+def stretch.sort(xs: List<&2, Run>) -> List<&2, Run>:
+  match xs:
+    case []: []
+    case x <> rest: stretch.insert(x, stretch.sort(rest))
+
+def stretch.sweep(xs: List<&2, Run>, +upto: N.Big, +rows: N.Big) -> Bool:
+  match xs:
+    case []: C.big_le(rows, upto)
+    case Run{_, +a, +b, _} <> rest: Bool.not(C.big_lt(upto, a)) && stretch.sweep(rest, big_max(upto, add(a, b)), rows)
+
+def all_runs(ps: List<&2, Part>) -> List<&2, Run>:
+  match ps:
+    case []: []
+    case Part{_, rs} <> rest: List.append(&2, Run, rs, all_runs(rest))
+
+def lookups.cover(ls: List<&2, Lookup>, +rows: N.Big) -> Bool:
+  match ls:
+    case []: False{}
+    case +l <> rest:
+      Lookup{_, _, _, +ps, +digits} = l
+      (U32.is_eq(digits, 1) && stretch.sweep(stretch.sort(all_runs(ps)), [], rows)) || lookups.cover(rest, rows)
+
+# Send::free_mask_entries
+def free_mask_entries(+rows: N.Big, +ell_zk: N.Big, +answers: U32) -> N.Big:
+  Bool.pick(N.Big, C.big_zero(rows) || C.big_lt(ell_zk, big(answers)), [],
+    N.Big.sub(N.Big.mul(rows, add(N.Big.sub(ell_zk, big(answers)), [1])), [1]))
+
+def end_row(e: End) -> N.Big:
+  End{r, _} = e
+  r
+
+def end_long(e: End) -> Bool:
+  End{_, l} = e
+  l
+
+# wf_fault: "" for null. The message's codes are its test's first stage's (iopp_stages).
+def wf_fault(+L: Lines, +main: N.Big, +mask: N.Big, +stages: List<&2, B.Stage>, +answers: U32) -> String:
+  Lines{+k_col, +rows, +ls, _, _} = L
+  +g0 = first_stage_g(stages)
+  +ell = code_ell(B.g_main(g0))
+  +zk = code_ell(B.g_mask(g0))
+  +end = wf_layout(ls, ell)
+  +last = end_row(end)
+  +long = end_long(end)
+  first_of([
+    Bool.pick(String, List.is_empty(&2, Lookup, ls), "no look-up", ""),
+    Bool.pick(String, C.big_zero(main) || C.big_zero(mask) || U32.is_lt(answers, 1), "the oracle message has not main rows over F and mask rows, or is not sampled", ""),
+    lookups.public(ls),
+    Bool.pick(String, C.big_zero(rows) || U32.is_lt(40, C.ceil_log2(rows)) || U32.is_lt(40, k_col), "a matrix without rows, or with too many rows or columns", ""),
+    lookups.keys(ls, k_col, rows),
+    Bool.pick(String, Bool.not(lookups.cover(ls, rows)), "no look-up of the ranges covers every row of the matrix", ""),
+    Bool.pick(String, long, "a block of planes is longer than a main row", ""),
+    Bool.pick(String, Bool.not(C.big_eq(add(last, [1]), main)), "the oracle message has not the main rows that the multiplicities fill", ""),
+    Bool.pick(String, C.big_lt(free_mask_entries(mask, zk, answers), lookups.own(ls, k_col, [])), "the mask rows have no room for the look-ups' masks and the pad", ""),
+    iopp_fault(stages, answers)])
+
 # --- wf_frame.h: wf_sized, up to its proximity test's solved stages
 
 # WfSized, as far as sizing goes: the look-ups, the multiplicities message's rows, the pending
@@ -620,17 +955,18 @@ def lookups.bad(ls: List<&2, Lookup>) -> Bool:
   match ls:
     case []: False{}
     case +l <> rest:
-      Lookup{+d, +mu, +live, +ps} = l
+      Lookup{+d, +mu, +live, +ps, _} = l
       U32.is_lt(mu, 1) || U32.is_lt(6, mu) || U32.is_lt(U32.shln(1, U32.to_nat(U32.min(mu, 31))), live) || U32.is_lt(d, 1) || U32.is_lt(40, d) ||
         List.is_empty(&2, Part, ps) || lookups.bad(rest)
 
-def wf.tested(o: F.Out, +L: Lines, +main: N.Big, +mask: N.Big, +pending: N.Big) -> WfSized:
-  F.Out{x, why} = o
-  WfSized{L, main, mask, pending, x, why}
+def wf.tested(o: F.Out, +L: Lines, +main: N.Big, +mask: N.Big, +pending: N.Big, +answers: U32) -> WfSized:
+  F.Out{+x, +why} = o
+  +fault = Bool.pick(String, String.is_empty(why), wf_fault(L, main, mask, F.sz_stages(x), answers), "")
+  WfSized{L, main, mask, pending, x, Bool.pick(String, String.is_empty(fault), why, "ranges: " ++ fault)}
 
 def wf.kh(kh: U32 & U32, +s: C.Setting, +f: Fr.Frame, +L: Lines, +main: N.Big, +mask: N.Big, +pending: N.Big, +rows: N.Big) -> WfSized:
   (k, h) = kh
-  wf.tested(F.wf_test(s, f, k, h, rows), L, main, mask, pending)
+  wf.tested(F.wf_test(s, f, k, h, rows), L, main, mask, pending, C.Setting.samples(s))
 
 def wf.test(+s: C.Setting, +f: Fr.Frame, +L: Lines, +main: N.Big, +mask: N.Big, +pending: N.Big, +rows: N.Big) -> WfSized:
   wf.kh(F.lin_group_bits([F.mk_rows(main, mask)]), s, f, L, main, mask, pending, rows)
@@ -756,28 +1092,37 @@ def sized.once(+d: F.Derived, +f: Fr.Frame, +index_rows: N.Big, +batch: F.LinSiz
   +om = mask_rows_for(wf_index_mask_entries(L_lookups(L), w), N.Big.two_to(F.line_mask_log_ell(F.group_line(f, 6n))), 1)
   sized.once.masks(C.big_zero(om), d, f, index_rows, batch, bm, om, L)
 
-def sized.batch.if(ok: Bool, +d: F.Derived, +f: Fr.Frame, +index_rows: N.Big, +batch: F.LinSized, +bm: N.Big, +shape: WfShape) -> Sized:
+def d_last(d: F.Derived) -> List<&2, B.Stage>:
+  F.Derived{_, _, last, _, _} = d
+  F.sz_stages(last)
+
+def sized.request(fault: String, +d: F.Derived, +f: Fr.Frame, +index_rows: N.Big, +batch: F.LinSized, +bm: N.Big, +shape: WfShape) -> Sized:
+  match fault:
+    case SNil{}: sized.once(d, f, index_rows, batch, bm, shape)
+    case SCon{_, _}: Sized{d, batch, bm, no_lin(), [], no_wf(), no_link(), fault}
+
+def sized.batch.if(ok: Bool, +d: F.Derived, +f: Fr.Frame, +ls: List<&2, List<&2, Msg>>, +index_rows: N.Big, +batch: F.LinSized, +bm: N.Big, +shape: WfShape) -> Sized:
   match ok:
-    case True{}: sized.once(d, f, index_rows, batch, bm, shape)
+    case True{}: sized.request(req_fault(ls, d_last(d), 1), d, f, index_rows, batch, bm, shape)
     case False{}: Sized{d, batch, bm, no_lin(), [], no_wf(), no_link(), F.lin_why(batch)}
 
-def sized.batch.masks(none: Bool, +d: F.Derived, +f: Fr.Frame, +index_rows: N.Big, +bm: N.Big, +shape: WfShape) -> Sized:
+def sized.batch.masks(none: Bool, +d: F.Derived, +f: Fr.Frame, +ls: List<&2, List<&2, Msg>>, +index_rows: N.Big, +bm: N.Big, +shape: WfShape) -> Sized:
   match none:
     case True{}:
       Sized{d, no_lin(), [], no_lin(), [], no_wf(), no_link(), "own: no number of mask rows holds the entries that a request's rows on the table take"}
     case False{}:
       +batch = F.lin_sized(d_set(d), F.with_input_mask_rows(F.lin_lines(f, index_rows, False{}), bm), d_table(d))
-      sized.batch.if(String.is_empty(F.lin_why(batch)), d, f, index_rows, batch, bm, shape)
+      sized.batch.if(String.is_empty(F.lin_why(batch)), d, f, ls, index_rows, batch, bm, shape)
 
-def sized.batch(+d: F.Derived, +f: Fr.Frame, +index_rows: N.Big, +pending: N.Big, +shape: WfShape) -> Sized:
+def sized.batch(+d: F.Derived, +f: Fr.Frame, +ls: List<&2, List<&2, Msg>>, +index_rows: N.Big, +pending: N.Big, +shape: WfShape) -> Sized:
   Fr.Frame{_, _, _, _, _, _, _, _, _, _, _, +w} = f
   +entries = add(pending, Bool.pick(N.Big, C.big_lt([1], pending), batt_masks(w), []))
   +bm = mask_rows_for(entries, N.Big.two_to(F.line_mask_log_ell(F.group_line(f, 3n))), 1)
-  sized.batch.masks(C.big_zero(bm), d, f, index_rows, bm, shape)
+  sized.batch.masks(C.big_zero(bm), d, f, ls, index_rows, bm, shape)
 
-def sized.derived(ok: Bool, +d: F.Derived, +f: Fr.Frame, +index_rows: N.Big, +pending: N.Big, +y: G.Layout) -> Sized:
+def sized.derived(ok: Bool, +d: F.Derived, +f: Fr.Frame, +ls: List<&2, List<&2, Msg>>, +index_rows: N.Big, +pending: N.Big, +y: G.Layout) -> Sized:
   match ok:
-    case True{}: sized.batch(d, f, index_rows, pending, wf_shape_of_layout(y, 0))
+    case True{}: sized.batch(d, f, ls, index_rows, pending, wf_shape_of_layout(y, 0))
     case False{}: Sized{d, no_lin(), [], no_lin(), [], no_wf(), no_link(), d_why(d)}
 
 def layout_rows(y: G.Layout) -> N.Big:
@@ -792,4 +1137,4 @@ def sized(+f: Fr.Frame, +gs: List<&2, L.Group>, +y: G.Layout) -> Sized:
   +index_rows = layout_rows(y)
   +d = F.derive(f, frame_shape_of(f, ls, index_rows))
   +pending = nat(Nat.div(Nat.add(List.length(&2, List<&2, Msg>, ls), 1n), 2n))
-  sized.derived(String.is_empty(d_why(d)), d, f, index_rows, pending, y)
+  sized.derived(String.is_empty(d_why(d)), d, f, ls, index_rows, pending, y)

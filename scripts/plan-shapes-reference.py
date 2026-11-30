@@ -17,7 +17,8 @@ UP = ROOT / ".upstream/FlashProve"
 WORK = ROOT / "build/plan-shapes"
 FIXTURES = ["accepted-proof", "accepted-proof-clipped-gap", "full-size", "full-size-clipped-gap"]
 # (line, index of the number after the name, change); applied to accepted-proof and full-size.
-PERTURBATIONS = [("ranges-part", 0, -1), ("ranges-part", 0, 1), ("group own", 4, -1),
+# The first two reach req_fault's and wf_fault's checks after sizing.
+PERTURBATIONS = [("group link", 4, -11), ("group once-ranges", 4, -7), ("ranges-part", 0, -1), ("ranges-part", 0, 1), ("group own", 4, -1),
                  ("group once-ranges", 2, -1), ("slots", 0, 64), ("group once-own", 4, -2)]
 ANCHOR = "  sizedH = blk::sized(PS.frame, subH);\n"
 

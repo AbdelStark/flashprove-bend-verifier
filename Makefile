@@ -131,15 +131,15 @@ plan-account-diff: build/plan-account-reference build/plan-account-random  ## co
 build/plan-shapes-random: tests/plan_shapes_random.bend tests/plan_frames_random.bend src/plan_shapes.bend src/plan_frames.bend src/layout.bend src/weight_catalog.bend src/weight_types.bend src/policy_frame.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend toolchain.lock | bootstrap
 	@.toolchain/bend/bin/bend tests/plan_shapes_random.bend -o $@
 
-plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from the public files with cp_verify's own on the bundled files and 2 perturbations
-	@python3 scripts/plan-shapes-reference.py 1 > build/plan-shapes-reference.txt
-	@build/plan-shapes-random 1 | grep -v '^$$' > build/plan-shapes-random.txt
-	@diff build/plan-shapes-reference.txt build/plan-shapes-random.txt && echo "plan-shapes-diff: the four bundled configurations and 2 perturbations agree with cp_verify"
+plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from the public files with cp_verify's own on the bundled files and 4 perturbations
+	@python3 scripts/plan-shapes-reference.py 2 > build/plan-shapes-reference.txt
+	@build/plan-shapes-random 2 | grep -v '^$$' > build/plan-shapes-random.txt
+	@diff build/plan-shapes-reference.txt build/plan-shapes-random.txt && echo "plan-shapes-diff: the four bundled configurations and 4 perturbations agree with cp_verify"
 
-plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 12 perturbations (about 90 s)
-	@python3 scripts/plan-shapes-reference.py 6 > build/plan-shapes-reference.txt
-	@build/plan-shapes-random 6 | grep -v '^$$' > build/plan-shapes-random.txt
-	@diff build/plan-shapes-reference.txt build/plan-shapes-random.txt && echo "plan-shapes-soak: the four bundled configurations and 12 perturbations agree with cp_verify"
+plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
+	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt
+	@build/plan-shapes-random 8 | grep -v '^$$' > build/plan-shapes-random.txt
+	@diff build/plan-shapes-reference.txt build/plan-shapes-random.txt && echo "plan-shapes-soak: the four bundled configurations and 16 perturbations agree with cp_verify"
 
 FRAME_RECORD := .upstream/FlashProve/blocks/frame/examples/record.f2.txt
 FRAME_SMALL := .upstream/FlashProve/prover/examples/target_small_f2/policy.txt

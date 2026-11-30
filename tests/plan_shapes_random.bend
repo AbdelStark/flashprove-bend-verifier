@@ -14,7 +14,8 @@ import ./plan_frames_random.bend as R
 # accepted-proof and full-size, each one changed number of a frame line. The frame lines are
 # tests/plan_frames_random.bend's (the same as accepted-proof's and full-size's policy.txt); the
 # segments are layout.txt's group lines, copied below from the pinned examples; the committed
-# matrix's units are src/weight_catalog.bend's. The expected lines are the reference's output.
+# matrix's units are src/weight_catalog.bend's. The expected lines are the reference's output for
+# the bundled configurations; `make plan-shapes-diff` and `make plan-shapes-soak` add perturbations.
 
 def small_groups_0() -> List<&2, L.Group>:
   [L.Group{1,1,1,1,61n,0}, L.Group{1,1,2,1,3n,1}, L.Group{1,1,3,1,1n,2}, L.Group{1,2,1,3,2n,0}, L.Group{1,3,1,1,129n,0}, L.Group{2,1,1,1,23n,0}, L.Group{2,2,1,3,1n,0}, L.Group{2,3,1,1,61n,0}, L.Group{3,1,1,1,60n,0}, L.Group{3,1,2,1,3n,1}]
@@ -106,7 +107,7 @@ def parts(ps: List<&2, S.Part>, +acc: U32, +k: U32) -> U32:
 def lookups(xs: List<&2, S.Lookup>, +acc: U32) -> U32:
   match xs:
     case []: acc
-    case S.Lookup{d, mu, live, ps} <> rest:
+    case S.Lookup{d, mu, live, ps, _} <> rest:
       lookups(rest, parts(ps, R.num(R.num(R.num(acc, n(d)), n(mu)), n(live)), 0))
 
 def lines_lookups(L: S.Lines) -> List<&2, S.Lookup>:
@@ -157,22 +158,24 @@ def perturbed(+base: String, +lines: List<&2, String>, +gs: List<&2, L.Group>, +
       do IO<String>:
         a : String <- config(base ++ ": " ++ label, swap(lines, prefix, line), gs, y)
         b : String <- perturbed(base, lines, gs, y, rest)
-        return a ++ "\n" ++ b
+        return "\n" ++ a ++ b
 
 def small_perturbations() -> List<&2, Change>:
-  [Change{"ranges-part", "ranges-part 13", "ranges-part 0 -1"}, Change{"ranges-part", "ranges-part 15", "ranges-part 0 +1"},
+  [Change{"group link", "group link 1 18 17 17 2", "group link 4 -11"}, Change{"group once-ranges", "group once-ranges 1 22 18 16 3", "group once-ranges 4 -7"},
+   Change{"ranges-part", "ranges-part 13", "ranges-part 0 -1"}, Change{"ranges-part", "ranges-part 15", "ranges-part 0 +1"},
    Change{"group own", "group own 1 18 14 13 7", "group own 4 -1"}, Change{"group once-ranges", "group once-ranges 1 22 17 16 10", "group once-ranges 2 -1"},
    Change{"slots", "slots 128", "slots 0 +64"}, Change{"group once-own", "group once-own 1 18 14 13 6", "group once-own 4 -2"}]
 
 def full_perturbations() -> List<&2, Change>:
-  [Change{"ranges-part", "ranges-part 17", "ranges-part 0 -1"}, Change{"ranges-part", "ranges-part 19", "ranges-part 0 +1"},
+  [Change{"group link", "group link 1 23 22 17 2", "group link 4 -11"}, Change{"group once-ranges", "group once-ranges 1 22 18 16 5", "group once-ranges 4 -7"},
+   Change{"ranges-part", "ranges-part 17", "ranges-part 0 -1"}, Change{"ranges-part", "ranges-part 19", "ranges-part 0 +1"},
    Change{"group own", "group own 1 22 18 13 7", "group own 4 -1"}, Change{"group once-ranges", "group once-ranges 1 22 17 16 12", "group once-ranges 2 -1"},
    Change{"slots", "slots 128", "slots 0 +64"}, Change{"group once-own", "group once-own 1 22 18 13 6", "group once-own 4 -2"}]
 
 def count(args: List<String>) -> Nat:
   match args:
-    case [_, n]: Maybe.default(&2, Nat, Nat.read(n), 6n)
-    case _: 6n
+    case [_, n]: Maybe.default(&2, Nat, Nat.read(n), 0n)
+    case _: 0n
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -184,4 +187,28 @@ def main() -> IO(Unit):
     d : String <- config("full-size-clipped-gap", R.record(), full_groups(), W.full())
     e : String <- perturbed("accepted-proof", R.small(), small_groups(), W.small(), List.take(&2, Change, small_perturbations(), k))
     g : String <- perturbed("full-size", R.record(), full_groups(), W.full(), List.take(&2, Change, full_perturbations(), k))
-    IO.print(a ++ "\n" ++ b ++ "\n" ++ c ++ "\n" ++ d ++ "\n" ++ e ++ g)
+    IO.print(a ++ "\n" ++ b ++ "\n" ++ c ++ "\n" ++ d ++ e ++ g)
+#|accepted-proof
+#|ranges 2491608110
+#|request 793290190
+#|frame 3932783142
+#|shape 2638178989
+#|sized 2306217032
+#|accepted-proof-clipped-gap
+#|ranges 2491608110
+#|request 793290190
+#|frame 3932783142
+#|shape 2638178989
+#|sized 2306217032
+#|full-size
+#|ranges 1461901597
+#|request 427743535
+#|frame 2810876186
+#|shape 2009590661
+#|sized 2893934036
+#|full-size-clipped-gap
+#|ranges 1461901597
+#|request 427743535
+#|frame 2810876186
+#|shape 2009590661
+#|sized 2893934036
