@@ -31,21 +31,17 @@ def pack(c0: Field.Gl, c1: Field.Gl, c2: Field.Gl) -> E3:
   Field.Gl{c2h, c2l} = c2
   E3{c0h, c0l, c1h, c1l, c2h, c2l}
 
-# p + q + r for three 128-bit products, reduced once. The sum is below 3 * 2^128, so its fifth limb
-# is at most 2. The radix q = 2^32 is a parameter, as for Field.Gl.reduce_at.
-def sum3_at(+q: Nat, p: Field.W, u: Field.W, r: Field.W) -> Field.Gl:
+# p + q + r for three 128-bit products, reduced once. The sum is below 3 * 2^128, so its fifth limb is at most 2.
+def sum3(p: Field.W, q: Field.W, r: Field.W) -> Field.Gl:
   Field.W{+p3, +p2, +p1, +p0} = p
-  Field.W{+q3, +q2, +q1, +q0} = u
+  Field.W{+q3, +q2, +q1, +q0} = q
   Field.W{+r3, +r2, +r1, +r0} = r
   +s0 = Field.column(p0, q0, r0, 0n)
-  +s1 = Field.column(p1, q1, r1, Nat.div(s0, q))
-  +s2 = Field.column(p2, q2, r2, Nat.div(s1, q))
-  +s3 = Field.column(p3, q3, r3, Nat.div(s2, q))
-  value = Field.Gl.reduce_at(q, U32.from_nat(s3), U32.from_nat(s2), U32.from_nat(s1), U32.from_nat(s0))
-  Field.Gl.lower(value, U32.from_nat(Nat.div(s3, q)))
-
-def sum3(p: Field.W, u: Field.W, r: Field.W) -> Field.Gl:
-  sum3_at(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), p, u, r)
+  +s1 = Field.column(p1, q1, r1, Field.high_word(s0))
+  +s2 = Field.column(p2, q2, r2, Field.high_word(s1))
+  +s3 = Field.column(p3, q3, r3, Field.high_word(s2))
+  value = Field.Gl.reduce(U32.from_nat(s3), U32.from_nat(s2), U32.from_nat(s1), U32.from_nat(s0))
+  Field.Gl.lower(value, U32.from_nat(Field.high_word(s3)))
 
 # Schoolbook product with X^3 replaced by 2: d1 and d2 are 2 b1 and 2 b2. Each coefficient
 # sums its three 128-bit products before one reduction.
