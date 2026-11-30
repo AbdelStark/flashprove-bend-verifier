@@ -560,3 +560,78 @@ def shared_bytes(+p: P.Planned, +config: H.Bytes, +codes: Codes, +S: LinShape) -
 # A second chain's: the plan and the configuration.
 def second_bytes(+p: P.Planned, +config: H.Bytes) -> H.Bytes:
   H.cat([plan_bytes(p), item("configuration", config)])
+
+# --- link.h, link_frame.h: the LINK proof on a leaf file
+
+def link_tail(xs: List<&2, IoppStage>) -> List<&2, IoppStage>:
+  match xs:
+    case []: []
+    case _ <> rest: rest
+
+# entries() of the table's index shape: tail_first() + r.
+def index_entries(+ic: C.CodeSize) -> N.Big:
+  +lr = C.ceil_log2(B.cs_r(ic))
+  N.Big.add(N.Big.shl(rows_of(B.cs_ell(ic), lr), lr), B.cs_r(ic))
+
+# LinkShape, as link_sized builds it; its first stage is test()[0].
+type LinkShape is Data:
+  LinkShape{table: Code, v: U32, answers: U32, salt: U32, first: N.Big, further: N.Big, code: U32, mask_code: U32, rows: N.Big,
+    later: List<&2, IoppStage>, test: List<&2, IoppStage>}
+
+def link_shape(+s: C.Setting, +f: Fr.Frame, +T: B.TableSize, +x: F.LinkSized) -> LinBuilt.Link:
+  F.LinkSized{+linked, +cf, +cfu, _} = x
+  +a = iopp_stages(F.sz_stages(linked), Codes{[], []})
+  +t = staged_st(a)
+  +n = C.Setting.samples(s)
+  +rows = rows_of(N.Big.add(index_entries(B.t_code(T)), big(n)), line_log_ell(F.group_line(f, 4n)))
+  LinBuilt.Link{LinkShape{code_of(B.t_code(T)), B.t_v(T), n, B.set_salt_bytes(s), cf, cfu, is_code(st_first(t)), is_mask(st_first(t)), rows,
+    link_tail(t), t}, staged_codes(a)}
+
+type LinBuilt.Link is Data:
+  LinBuilt.Link{S: LinkShape, codes: Codes}
+
+def lk_S(x: LinBuilt.Link) -> LinkShape:
+  LinBuilt.Link{s, _} = x
+  s
+
+def lk_codes(x: LinBuilt.Link) -> Codes:
+  LinBuilt.Link{_, c} = x
+  c
+
+# link_message (masks_ahead): the two folded rows and the first fold's mask, of leaf class 0.
+def link_message(S: LinkShape) -> List<&2, Notice>:
+  LinkShape{_, _, +n, _, _, _, +code, +mc, +rows, _, _} = S
+  [mk_notice(mk_shape("the first table's folded row", code, 0, rows, 3, [], n), 0),
+   mk_notice(mk_shape("the further table's folded row", code, 0, rows, 3, [], n), 0),
+   mk_notice(mk_shape("fold mask", none_id(), mc, [], 1, [1], 0), 0)]
+
+def first_row(S: LinkShape) -> OShape:
+  LinkShape{_, _, n, _, _, _, code, _, rows, _, _} = S
+  mk_shape("the first table's folded row", code, 0, rows, 3, [], n)
+
+def link_plan.after(laid: B.Laid, +codes: Codes, +S: LinkShape, +x: F.LinkSized) -> P.Draft:
+  B.Laid{+d, +first, +further} = laid
+  F.LinkSized{+linked, _, _, _} = x
+  +n = big(C.Setting.samples(P.Draft.set(d)))
+  +rows = N.Big.add(N.Big.add(N.Big.add(N.Big.mul([2], n), N.Big.add(first, further)), [1]), N.Big.mul([2], n))
+  B.plan_iopp(d, "the two folded rows", F.sz_stages(linked), tree_sizes(codes, link_message(S)), rows, 0, True{})
+
+# link_plan
+def link_plan(+d: P.Draft, +codes: Codes, +S: LinkShape, +x: F.LinkSized, +T: B.TableSize, +table_tree: B.TreeSize) -> P.Draft:
+  F.LinkSized{+linked, _, _, _} = x
+  link_plan.after(B.plan_link(d, "link", T, mk_sample(cube_bits(codes, first_row(S)), [g0(linked)]), table_tree), codes, S, x)
+
+# file_entry's one chain, with plan_table_name.
+def entry_chain(+s: C.Setting, +f: Fr.Frame, +T: B.TableSize, +codes: Codes, +S: LinkShape, +x: F.LinkSized) -> P.Planned:
+  +db = big(B.set_digest_bytes(s))
+  +d = B.plan_record(B.plan_file_item(new_chain(s, C.ScopeOnce{}), "root", "further table", P.MsgRoot{}, db, []), "further table", T)
+  P.Draft.finish(link_plan(B.plan_chain_start(d, "link's chain", True{}), codes, S, x, T, table_tree_of(s, f)))
+
+def link_shape_bytes(S: LinkShape) -> H.Bytes:
+  LinkShape{ic, v, a, salt, cf, cfu, code, mc, rows, later, _} = S
+  H.cat([code_bytes(ic), u32b(v), u32b(a), u32b(salt), u64b(cf), u64b(cfu), u32b(code), u32b(mc), u64b(rows), boolb(True{}), u32b(0), boolb(True{}),
+    stages_bytes(later), boolb(True{})])
+
+# link_bind's parameters.
+def entry_bytes(+p: P.Planned, +config: H.Bytes, +codes: Codes, +S: LinkShape) -> H.Bytes:
+  H.cat([plan_bytes(p), item("configuration", config), item("codes", codes_bytes(codes)), item("the link", link_shape_bytes(S))])

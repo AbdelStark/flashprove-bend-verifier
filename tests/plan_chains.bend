@@ -26,7 +26,7 @@ def out(+fixture: String, +chain: String, +bytes: H.Bytes) -> String:
   fixture ++ " " ++ chain ++ " " ++ H.hex(bytes) ++ "\n"
 
 def chains(+fixture: String, +f: Fr.Frame, +y: G.Layout, z: S.Sized, +config: H.Bytes) -> String:
-  S.Sized{+d, +batch, +bm, +once, +om, +ranges, _, +why} = z
+  S.Sized{+d, +batch, +bm, +once, +om, +ranges, +link, +why} = z
   F.Derived{+s, _, +last, +T, _} = d
   +rows = S.layout_rows(y)
   +pc0 = K.staged_codes(K.iopp_stages(F.sz_stages(last), K.Codes{[], []}))
@@ -36,11 +36,13 @@ def chains(+fixture: String, +f: Fr.Frame, +y: G.Layout, z: S.Sized, +config: H.
   +kc = K.staged_codes(K.iopp_stages(wf_stages(ranges), K.lb_codes(kb)))
   +ps = K.lb_S(pb)
   +ks = K.lb_S(kb)
+  +lk = K.link_shape(s, f, T, link)
   Bool.pick(String, String.is_empty(why),
     out(fixture, "proof.shared", K.shared_bytes(K.shared_chain(s, f, T, pc, ps, batch, False{}), config, pc, ps)) ++
     out(fixture, "proof.second", K.second_bytes(K.second_chain(s, pc, ps, batch, False{}), config)) ++
     out(fixture, "key.shared", K.shared_bytes(K.shared_chain(s, f, T, kc, ks, once, True{}), config, kc, ks)) ++
-    out(fixture, "key.second", K.second_bytes(K.second_chain(s, kc, ks, once, True{}), config)),
+    out(fixture, "key.second", K.second_bytes(K.second_chain(s, kc, ks, once, True{}), config)) ++
+    out(fixture, "entry", K.entry_bytes(K.entry_chain(s, f, T, K.lk_codes(lk), K.lk_S(lk), link), config, K.lk_codes(lk), K.lk_S(lk))),
     fixture ++ " refused " ++ why ++ "\n")
 
 def config(+fixture: String, +lines: List<&2, String>, +gs: List<&2, L.Group>, +y: G.Layout) -> IO(String):
