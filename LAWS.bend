@@ -1,5 +1,6 @@
 import Base
 import ./src/goldilocks.bend as Gl
+import ./src/extension.bend as Ex
 
 # Laws for the verifier's arithmetic kernels (REQ-ASSURE-5). Each law is a claim about the code
 # in src/, stated over naturals. PROOF.bend proves each one; `make laws` checks them.
@@ -275,3 +276,138 @@ law double_canonical:
   for +e32: {pow2(32n) == q : Nat}
   for +hc: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(h)), U32.to_nat(l)), q), Nat.mul(q, q)) == True{} : Bool}
   {Nat.is_le(Nat.add(value(q, Gl.Gl.double(h, l)), q), Nat.mul(q, q)) == True{} : Bool}
+
+# The extension product as E3.mul computes it, at radices h = 2^16 and q = 2^32: an operand whose X
+# and X^2 coefficients are zero is a base element and scales the other; otherwise each coefficient
+# sums three wide products, with b1 and b2 doubled for X^3 = 2. E3.mul is e3_spec at the literal
+# radices by reading Gl.mul (mul_spec), Gl.wide (wide_spec) and sum3 (sum3_spec).
+def sum3w(+q: Nat, p: Gl.W, u: Gl.W, r: Gl.W) -> Gl.Gl:
+  match p u r:
+    case Gl.W{p3, p2, p1, p0} Gl.W{u3, u2, u1, u0} Gl.W{r3, r2, r1, r0}:
+      sum3_spec(q, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0)
+
+def scale_spec(+h: Nat, +q: Nat, +x0h: U32, +x0l: U32, +x1h: U32, +x1l: U32, +x2h: U32, +x2l: U32, +sh: U32, +sl: U32) -> Ex.E3:
+  Ex.pack(mul_spec(h, q, x0h, x0l, sh, sl), mul_spec(h, q, x1h, x1l, sh, sl), mul_spec(h, q, x2h, x2l, sh, sl))
+
+def go_spec(+h: Nat, +q: Nat, d1: Gl.Gl, d2: Gl.Gl, +a0h: U32, +a0l: U32, +a1h: U32, +a1l: U32, +a2h: U32, +a2l: U32, +b0h: U32, +b0l: U32, +b1h: U32, +b1l: U32, +b2h: U32, +b2l: U32) -> Ex.E3:
+  match d1 d2:
+    case Gl.Gl{+d1h, +d1l} Gl.Gl{+d2h, +d2l}:
+      Ex.pack(sum3w(q, wide_spec(h, q, a0h, a0l, b0h, b0l), wide_spec(h, q, a1h, a1l, d2h, d2l), wide_spec(h, q, a2h, a2l, d1h, d1l)),
+        sum3w(q, wide_spec(h, q, a0h, a0l, b1h, b1l), wide_spec(h, q, a1h, a1l, b0h, b0l), wide_spec(h, q, a2h, a2l, d2h, d2l)),
+        sum3w(q, wide_spec(h, q, a0h, a0l, b2h, b2l), wide_spec(h, q, a1h, a1l, b1h, b1l), wide_spec(h, q, a2h, a2l, b0h, b0l)))
+
+def pick_spec(+h: Nat, +q: Nat, pb: Bool, pa: Bool, +a0h: U32, +a0l: U32, +a1h: U32, +a1l: U32, +a2h: U32, +a2l: U32, +b0h: U32, +b0l: U32, +b1h: U32, +b1l: U32, +b2h: U32, +b2l: U32) -> Ex.E3:
+  match pb pa:
+    case True{} _:
+      scale_spec(h, q, a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l)
+    case False{} True{}:
+      scale_spec(h, q, b0h, b0l, b1h, b1l, b2h, b2l, a0h, a0l)
+    case False{} False{}:
+      go_spec(h, q, Gl.Gl.double(b1h, b1l), Gl.Gl.double(b2h, b2l), a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l)
+
+def e3_spec(+h: Nat, +q: Nat, +a0h: U32, +a0l: U32, +a1h: U32, +a1l: U32, +a2h: U32, +a2l: U32, +b0h: U32, +b0l: U32, +b1h: U32, +b1l: U32, +b2h: U32, +b2l: U32) -> Ex.E3:
+  pick_spec(h, q, U32.is_zero(U32.or(U32.or(b1h, b1l), U32.or(b2h, b2l))), U32.is_zero(U32.or(U32.or(a1h, a1l), U32.or(a2h, a2l))),
+    a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l)
+
+# The value of each coefficient of an extension element.
+def coef(+q: Nat, k: Nat, e: Ex.E3) -> Nat:
+  match k e:
+    case 0n Ex.E3{c0h, c0l, c1h, c1l, c2h, c2l}:
+      value(q, Gl.Gl{c0h, c0l})
+    case 1n Ex.E3{c0h, c0l, c1h, c1l, c2h, c2l}:
+      value(q, Gl.Gl{c1h, c1l})
+    case 2n+j Ex.E3{c0h, c0l, c1h, c1l, c2h, c2l}:
+      value(q, Gl.Gl{c2h, c2l})
+
+# Extension law 1. The coefficient of 1 in E3.mul's product is the schoolbook product in
+# F_p[X]/(X^3 - 2) modulo p, for canonical coefficients of b at X and X^2.
+law e3_coef0:
+  for +a0h: U32
+  for +a0l: U32
+  for +a1h: U32
+  for +a1l: U32
+  for +a2h: U32
+  for +a2l: U32
+  for +b0h: U32
+  for +b0l: U32
+  for +b1h: U32
+  for +b1l: U32
+  for +b2h: U32
+  for +b2l: U32
+  for +h: Nat
+  for +r16: Nat
+  for +hh: {Nat.add(4n, r16) == h : Nat}
+  for +e16: {pow2(16n) == h : Nat}
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +eq: {Nat.mul(h, h) == q : Nat}
+  for +h31: Nat
+  for +e31: {pow2(31n) == h31 : Nat}
+  for +hcb1: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(b1h)), U32.to_nat(b1l)), q), Nat.mul(q, q)) == True{} : Bool}
+  for +hcb2: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(b2h)), U32.to_nat(b2l)), q), Nat.mul(q, q)) == True{} : Bool}
+  exs K: Nat
+  {Nat.add(Nat.add(Nat.mul(value(q, Gl.Gl{a0h, a0l}), value(q, Gl.Gl{b0h, b0l})), Nat.double(Nat.add(Nat.mul(value(q, Gl.Gl{a1h, a1l}), value(q, Gl.Gl{b2h, b2l})), Nat.mul(value(q, Gl.Gl{a2h, a2l}), value(q, Gl.Gl{b1h, b1l}))))), Nat.mul(q, K)) == Nat.add(coef(q, 0n, e3_spec(h, q, a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l)), Nat.add(Nat.mul(q, Nat.mul(q, K)), K)) : Nat}
+
+# Extension law 2. The coefficient of X in E3.mul's product is the schoolbook product in
+# F_p[X]/(X^3 - 2) modulo p, for canonical coefficients of b at X and X^2.
+law e3_coef1:
+  for +a0h: U32
+  for +a0l: U32
+  for +a1h: U32
+  for +a1l: U32
+  for +a2h: U32
+  for +a2l: U32
+  for +b0h: U32
+  for +b0l: U32
+  for +b1h: U32
+  for +b1l: U32
+  for +b2h: U32
+  for +b2l: U32
+  for +h: Nat
+  for +r16: Nat
+  for +hh: {Nat.add(4n, r16) == h : Nat}
+  for +e16: {pow2(16n) == h : Nat}
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +eq: {Nat.mul(h, h) == q : Nat}
+  for +h31: Nat
+  for +e31: {pow2(31n) == h31 : Nat}
+  for +hcb1: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(b1h)), U32.to_nat(b1l)), q), Nat.mul(q, q)) == True{} : Bool}
+  for +hcb2: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(b2h)), U32.to_nat(b2l)), q), Nat.mul(q, q)) == True{} : Bool}
+  exs K: Nat
+  {Nat.add(Nat.add(Nat.add(Nat.mul(value(q, Gl.Gl{a0h, a0l}), value(q, Gl.Gl{b1h, b1l})), Nat.mul(value(q, Gl.Gl{a1h, a1l}), value(q, Gl.Gl{b0h, b0l}))), Nat.double(Nat.mul(value(q, Gl.Gl{a2h, a2l}), value(q, Gl.Gl{b2h, b2l})))), Nat.mul(q, K)) == Nat.add(coef(q, 1n, e3_spec(h, q, a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l)), Nat.add(Nat.mul(q, Nat.mul(q, K)), K)) : Nat}
+
+# Extension law 3. The coefficient of X^2 in E3.mul's product is the schoolbook product in
+# F_p[X]/(X^3 - 2) modulo p, for canonical coefficients of b at X and X^2.
+law e3_coef2:
+  for +a0h: U32
+  for +a0l: U32
+  for +a1h: U32
+  for +a1l: U32
+  for +a2h: U32
+  for +a2l: U32
+  for +b0h: U32
+  for +b0l: U32
+  for +b1h: U32
+  for +b1l: U32
+  for +b2h: U32
+  for +b2l: U32
+  for +h: Nat
+  for +r16: Nat
+  for +hh: {Nat.add(4n, r16) == h : Nat}
+  for +e16: {pow2(16n) == h : Nat}
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +eq: {Nat.mul(h, h) == q : Nat}
+  for +h31: Nat
+  for +e31: {pow2(31n) == h31 : Nat}
+  for +hcb1: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(b1h)), U32.to_nat(b1l)), q), Nat.mul(q, q)) == True{} : Bool}
+  for +hcb2: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(b2h)), U32.to_nat(b2l)), q), Nat.mul(q, q)) == True{} : Bool}
+  exs K: Nat
+  {Nat.add(Nat.add(Nat.add(Nat.mul(value(q, Gl.Gl{a0h, a0l}), value(q, Gl.Gl{b2h, b2l})), Nat.mul(value(q, Gl.Gl{a1h, a1l}), value(q, Gl.Gl{b1h, b1l}))), Nat.mul(value(q, Gl.Gl{a2h, a2l}), value(q, Gl.Gl{b0h, b0l}))), Nat.mul(q, K)) == Nat.add(coef(q, 2n, e3_spec(h, q, a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l)), Nat.add(Nat.mul(q, Nat.mul(q, K)), K)) : Nat}
