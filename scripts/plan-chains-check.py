@@ -47,6 +47,50 @@ def catalog(fixture):
     return lines
 
 
+def read(text, decode):
+    chains = {}
+    for line in text.split("\n"):
+        if line.count(" ") < 2:
+            if line.strip():
+                chains[("?", "output")] = [line]
+            continue
+        label, chain, data = line.split(" ", 2)
+        chains.setdefault((label, chain), []).append(data)
+    return {k: (bytes.fromhex("".join(v)) if decode or k[1] != "refused" else " ".join(v).encode()) for k, v in chains.items()}
+
+
+def against(reference):
+    """Changed configurations: Bend's chains (all but proof.first) against the reference's."""
+    mine = read(sys.stdin.read(), True)
+    theirs = read(Path(reference).read_text(), False)
+    if ("?", "output") in mine:
+        sys.exit(f"plan-chains-diff: stray output: {mine[('?', 'output')]}")
+    labels = sorted({l for l, _ in theirs})
+    bad = same = refused = 0
+    for label in labels:
+        if (label, "refused") in theirs:
+            if mine.get((label, "refused")) != theirs[(label, "refused")]:
+                print(f"{label}: the reference refuses ({theirs[(label, 'refused')].decode()}), Bend does not")
+                bad += 1
+            refused += 1
+            continue
+        if (label, "refused") in mine:
+            print(f"{label}: Bend refuses, the reference derives the chains")
+            bad += 1
+            continue
+        for (l, chain), data in mine.items():
+            if l != label or chain == "accounting":
+                continue
+            if data != theirs.get((label, chain)):
+                print(f"{label} {chain}: differs from the reference")
+                bad += 1
+            else:
+                same += 1
+    if bad:
+        sys.exit(1)
+    print(f"plan-chains-diff: {len(labels)} changed configurations: {same} chains equal the reference's, {refused} refused under the same name")
+
+
 def main():
     bad = seen = accounted = 0
     chains = {}
@@ -93,4 +137,7 @@ def main():
     print(f"plan-chains-check: {seen} chains equal the bundled files byte for byte; the key and leaf files' accounting equals the exported bounds for {accounted} configurations")
 
 
-main()
+if len(sys.argv) == 3 and sys.argv[1] == "--against":
+    against(sys.argv[2])
+else:
+    main()

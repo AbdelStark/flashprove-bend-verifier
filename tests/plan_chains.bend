@@ -77,20 +77,22 @@ def chains(+fixture: String, +f: Fr.Frame, +y: G.Layout, z: S.Sized, +config: H.
   +e1 = K.entry_chain(s, f, T, K.lk_codes(lk), K.lk_S(lk), link)
   +key = A.account(K.merged(s, "key", 2, [k1, k2, k3], True{}, 0), None{})
   +leaf = A.account(K.merged(s, "entry", 2, [e1], False{}, 0), None{})
-  Bool.pick(List<&2, Out>, String.is_empty(why), [Out{"accounting", K.text(acc_line("key", key) ++ acc_line("leaf", leaf))},
+  +holds = P.Planned.holds(k1) && P.Planned.holds(k2) && P.Planned.holds(k3) && P.Planned.holds(e1) &&
+    P.Planned.holds(K.shared_chain(s, f, T, pc, ps, batch, False{})) && P.Planned.holds(K.second_chain(s, pc, ps, batch, False{}))
+  Bool.pick(List<&2, Out>, String.is_empty(why) && holds, [Out{"accounting", K.text(acc_line("key", key) ++ acc_line("leaf", leaf))},
     out(fixture, "proof.shared", K.shared_bytes(K.shared_chain(s, f, T, pc, ps, batch, False{}), config, pc, ps)),
     out(fixture, "proof.second", K.second_bytes(K.second_chain(s, pc, ps, batch, False{}), config)),
     out(fixture, "key.one-time", K.one_time_bytes(k1, config, s, kc, ks, ranges, wst, kcol)),
     out(fixture, "key.shared", K.shared_bytes(k2, config, kc, ks)),
     out(fixture, "key.second", K.second_bytes(k3, config)),
     out(fixture, "entry", K.entry_bytes(e1, config, K.lk_codes(lk), K.lk_S(lk)))],
-    [Out{"refused", K.text(why)}])
+    [Out{"refused", K.text("NO: parameters-not-admitted")}])
 
 # Prints a chain's bytes in lines of at most 4096 bytes: the JS lane cannot print one string of megabytes.
 def print_chunks(k: Nat, +label: String, +bytes: H.Bytes) -> IO(Unit):
   match k:
     case 0n: IO.pure(Unit, Unit{})
-    case 1n+j:
+    case 1n+(+j):
       do IO<Unit>:
         IO.print(label ++ K.hex(H.take(bytes, 4096n)))
         print_chunks(j, label, List.drop(&2, U32, bytes, 4096n))
@@ -109,9 +111,33 @@ def config(+fixture: String, +lines: List<&2, String>, +gs: List<&2, L.Group>, +
     c : H.Bytes <- Cm.configuration(".upstream/FlashProve/examples/" ++ fixture ++ "/config")
     print_all(fixture, chains(fixture, f, y, S.sized(f, gs, y), c))
 
+def changed(+base: String, +lines: List<&2, String>, +gs: List<&2, L.Group>, +y: G.Layout, ps: List<&2, Q.Change>, +n: Nat) -> IO(Unit):
+  match ps:
+    case []: IO.pure(Unit, Unit{})
+    case Q.Change{prefix, line, _} <> rest:
+      do IO<Unit>:
+        +label : String = base ++ "-" ++ Nat.show(n)
+        +f : Fr.Frame <- Fr.parse(Q.swap(lines, prefix, line))
+        c : H.Bytes <- Cm.configuration("build/plan-chains/" ++ label)
+        print_all(label, chains(label, f, y, S.sized(f, gs, y), c))
+        changed(base, lines, gs, y, rest, 1n+n)
+
+# With an argument k: the first k changed configurations of scripts/plan-chains-reference.py,
+# written by it to build/plan-chains/; without: the four bundled configurations.
+def run(k: Nat) -> IO(Unit):
+  match k:
+    case 0n:
+      do IO<Unit>:
+        config("accepted-proof", R.small(), Q.small_groups(), W.small())
+        config("accepted-proof-clipped-gap", R.small(), Q.small_groups(), W.small())
+        config("full-size", R.record(), Q.full_groups(), W.full())
+        config("full-size-clipped-gap", R.record(), Q.full_groups(), W.full())
+    case 1n+(+j):
+      do IO<Unit>:
+        changed("accepted-proof", R.small(), Q.small_groups(), W.small(), List.take(&2, Q.Change, Q.small_perturbations(), 1n+j), 0n)
+        changed("full-size", R.record(), Q.full_groups(), W.full(), List.take(&2, Q.Change, Q.full_perturbations(), 1n+j), 0n)
+
 def main() -> IO(Unit):
   do IO<Unit>:
-    config("accepted-proof", R.small(), Q.small_groups(), W.small())
-    config("accepted-proof-clipped-gap", R.small(), Q.small_groups(), W.small())
-    config("full-size", R.record(), Q.full_groups(), W.full())
-    config("full-size-clipped-gap", R.record(), Q.full_groups(), W.full())
+    args : List<String> <- IO.args()
+    run(Q.count(args))
