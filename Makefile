@@ -34,7 +34,7 @@ docs-check:  ## mechanical anti-drift checks over the Markdown
 spikes: bootstrap upstream  ## time Bend kernels against C and Python references
 	@sh research/spikes/run.sh
 
-ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
+ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
 
 .PHONY: oracle generated-check
 
@@ -66,7 +66,7 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
-.PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff
+.PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff
 
 build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
 	@mkdir -p build
@@ -103,6 +103,18 @@ plan-plans-diff: build/plan-plans-reference build/plan-plans-random  ## compare 
 	@build/plan-plans-reference 10000 > build/plan-plans-reference.txt
 	@build/plan-plans-random 10000 > build/plan-plans-random.txt
 	@diff build/plan-plans-reference.txt build/plan-plans-random.txt && echo "plan-plans-diff: 6 checksums agree on 10000 plans"
+
+build/plan-blocks-reference: scripts/plan-blocks-reference.cpp | upstream
+	@mkdir -p build
+	@$(CXX) -std=c++17 -O2 -DBLK_FIELD=2 -I .upstream/FlashProve/blocks $< -o $@
+
+build/plan-blocks-random: tests/plan_blocks_random.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend src/goldilocks.bend toolchain.lock | bootstrap
+	@.toolchain/bend/bin/bend tests/plan_blocks_random.bend -o $@
+
+plan-blocks-diff: build/plan-blocks-reference build/plan-blocks-random  ## compare the planners with blocks.h on 100 random cases and the bundled frame lines with 16 perturbations
+	@build/plan-blocks-reference 100 16 > build/plan-blocks-reference.txt
+	@build/plan-blocks-random 100 16 > build/plan-blocks-random.txt
+	@diff build/plan-blocks-reference.txt build/plan-blocks-random.txt && echo "plan-blocks-diff: 6 checksums agree on 100 cases, the bundled frame lines and 16 perturbations"
 
 
 plans:  ## extract the four configuration-bound public plan bundles offline
