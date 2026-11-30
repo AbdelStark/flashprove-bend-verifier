@@ -248,3 +248,30 @@ law sum3_canonical:
   for +r1: U32
   for +r0: U32
   {Nat.is_le(Nat.add(value(q, sum3_spec(q, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0)), q), Nat.mul(q, q)) == True{} : Bool}
+
+# Doubling law 1. Gl.double(h, l) is 2x minus g * p for a canonical x = q * h + l, where g is the
+# bit Gl.double subtracts.
+law double_value:
+  for +h: U32
+  for +l: U32
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +h31: Nat
+  for +e31: {pow2(31n) == h31 : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +hc: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(h)), U32.to_nat(l)), q), Nat.mul(q, q)) == True{} : Bool}
+  {Nat.add(Nat.double(Nat.add(Nat.mul(q, U32.to_nat(h)), U32.to_nat(l))), Nat.mul(q, U32.to_nat(U32.or(U32.shrn(h, 31n), Bool.to_u32(Bool.and(U32.is_eq(U32.or(U32.shln(h, 1n), U32.shrn(l, 31n)), 4294967295), U32.is_ne(U32.shln(l, 1n), 0))))))) == Nat.add(value(q, Gl.Gl.double(h, l)), Nat.add(Nat.mul(q, Nat.mul(q, U32.to_nat(U32.or(U32.shrn(h, 31n), Bool.to_u32(Bool.and(U32.is_eq(U32.or(U32.shln(h, 1n), U32.shrn(l, 31n)), 4294967295), U32.is_ne(U32.shln(l, 1n), 0))))))), U32.to_nat(U32.or(U32.shrn(h, 31n), Bool.to_u32(Bool.and(U32.is_eq(U32.or(U32.shln(h, 1n), U32.shrn(l, 31n)), 4294967295), U32.is_ne(U32.shln(l, 1n), 0))))))) : Nat}
+
+# Doubling law 2. Gl.double keeps an element canonical.
+law double_canonical:
+  for +h: U32
+  for +l: U32
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +h31: Nat
+  for +e31: {pow2(31n) == h31 : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +hc: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(h)), U32.to_nat(l)), q), Nat.mul(q, q)) == True{} : Bool}
+  {Nat.is_le(Nat.add(value(q, Gl.Gl.double(h, l)), q), Nat.mul(q, q)) == True{} : Bool}

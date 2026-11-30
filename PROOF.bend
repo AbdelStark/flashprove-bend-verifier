@@ -14,6 +14,8 @@ import ./proofs/mul32.bend as M32
 import ./proofs/wide.bend as Wd
 import ./proofs/lower.bend as Lw
 import ./proofs/sum3.bend as S3
+import ./proofs/bitsor.bend as Bo
+import ./proofs/dbl.bend as Db
 import ./proofs/reduce.bend as Rd
 
 def Laws.carry_exact(a, b):
@@ -63,3 +65,9 @@ def Laws.sum3_congruent(q, e, r32, hq, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r
 
 def Laws.sum3_canonical(q, e, r32, hq, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0):
   S3.sum3_canonical(q, e, r32, hq, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0)
+
+def Laws.double_value(h, l, q, r32, hq, h31, e31, e32, hc):
+  Db.double_value(h, l, q, r32, hq, h31, e31, e32, hc)
+
+def Laws.double_canonical(h, l, q, r32, hq, h31, e31, e32, hc):
+  Db.double_canonical(h, l, q, r32, hq, h31, e31, e32, hc)
