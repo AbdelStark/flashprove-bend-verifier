@@ -18,6 +18,7 @@ import ./proofs/bitsor.bend as Bo
 import ./proofs/dbl.bend as Db
 import ./proofs/e3.bend as E3p
 import ./proofs/canon.bend as Cn
+import ./proofs/bytes.bend as By
 import ./proofs/reduce.bend as Rd
 
 def Laws.carry_exact(a, b):
@@ -85,3 +86,9 @@ def Laws.e3_coef2(a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l, h,
 
 def Laws.field_check(hi, lo, q, r32, hq, e):
   Cn.field_check(hi, lo, q, r32, hq, e)
+
+def Laws.bytes_words(a, b, c, d):
+  {==}
+
+def Laws.bytes_roundtrip(a, b, c, d, q, e, ha, hb, hc, hd):
+  By.roundtrip(a, b, c, d, q, e, ha, hb, hc, hd)
