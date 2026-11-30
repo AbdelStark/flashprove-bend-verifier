@@ -34,7 +34,7 @@ docs-check:  ## mechanical anti-drift checks over the Markdown
 spikes: bootstrap upstream  ## time Bend kernels against C and Python references
 	@sh research/spikes/run.sh
 
-ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
+ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
 
 .PHONY: oracle generated-check
 
@@ -68,7 +68,7 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
-.PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff
+.PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff
 
 build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
 	@mkdir -p build
@@ -117,6 +117,21 @@ plan-blocks-diff: build/plan-blocks-reference build/plan-blocks-random  ## compa
 	@build/plan-blocks-reference 100 16 > build/plan-blocks-reference.txt
 	@build/plan-blocks-random 100 16 > build/plan-blocks-random.txt
 	@diff build/plan-blocks-reference.txt build/plan-blocks-random.txt && echo "plan-blocks-diff: 6 checksums agree on 100 cases, the bundled frame lines and 16 perturbations"
+
+FRAME_RECORD := .upstream/FlashProve/blocks/frame/examples/record.f2.txt
+FRAME_SMALL := .upstream/FlashProve/prover/examples/target_small_f2/policy.txt
+
+build/plan-frames-reference: scripts/plan-frames-reference.cpp | upstream
+	@mkdir -p build
+	@$(CXX) -std=c++17 -O2 -DBLK_FIELD=2 -I .upstream/FlashProve/blocks $< -o $@
+
+build/plan-frames-random: tests/plan_frames_random.bend src/plan_frames.bend src/policy_frame.bend src/policy.bend src/header.bend src/pow2.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend toolchain.lock | bootstrap
+	@.toolchain/bend/bin/bend tests/plan_frames_random.bend -o $@
+
+plan-frames-diff: build/plan-frames-reference build/plan-frames-random  ## compare the frame sizing with derive.h, lin_frame.h, link_frame.h and files.h on the bundled frame lines and 6 perturbations
+	@build/plan-frames-reference $(FRAME_RECORD) $(FRAME_SMALL) 6 > build/plan-frames-reference.txt
+	@build/plan-frames-random 6 > build/plan-frames-random.txt
+	@diff build/plan-frames-reference.txt build/plan-frames-random.txt && echo "plan-frames-diff: the bundled frame lines and 6 perturbations agree"
 
 
 plans:  ## extract the four configuration-bound public plan bundles offline
