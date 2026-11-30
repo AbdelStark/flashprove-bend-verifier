@@ -34,7 +34,7 @@ docs-check:  ## mechanical anti-drift checks over the Markdown
 spikes: bootstrap upstream  ## time Bend kernels against C and Python references
 	@sh research/spikes/run.sh
 
-ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
+ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
 
 .PHONY: oracle generated-check
 
@@ -68,7 +68,7 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
-.PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff
+.PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff plan-shapes-soak
 
 build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
 	@mkdir -p build
@@ -117,6 +117,31 @@ plan-blocks-diff: build/plan-blocks-reference build/plan-blocks-random  ## compa
 	@build/plan-blocks-reference 100 16 > build/plan-blocks-reference.txt
 	@build/plan-blocks-random 100 16 > build/plan-blocks-random.txt
 	@diff build/plan-blocks-reference.txt build/plan-blocks-random.txt && echo "plan-blocks-diff: 6 checksums agree on 100 cases, the bundled frame lines and 16 perturbations"
+
+build/plan-account-reference: scripts/plan-account-reference.cpp scripts/plan-plans-reference.cpp | upstream
+	@mkdir -p build
+	@$(CXX) -std=c++17 -O2 -Wno-return-type -DBLK_FIELD=2 -I .upstream/FlashProve/blocks -I scripts $< -o $@
+
+build/plan-account-random: tests/plan_account_random.bend tests/plan_plans_random.bend src/plan_account.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend src/goldilocks.bend toolchain.lock | bootstrap
+	@.toolchain/bend/bin/bend tests/plan_account_random.bend -o $@
+
+plan-account-diff: build/plan-account-reference build/plan-account-random  ## compare the accounting with accounting.h on 10,000 random plans, whole and by part
+	@build/plan-account-reference 10000 > build/plan-account-reference.txt
+	@build/plan-account-random 10000 > build/plan-account-random.txt
+	@diff build/plan-account-reference.txt build/plan-account-random.txt && echo "plan-account-diff: the accounting agrees on 10000 plans, whole and by part"
+
+build/plan-shapes-random: tests/plan_shapes_random.bend tests/plan_frames_random.bend src/plan_shapes.bend src/plan_frames.bend src/layout.bend src/weight_catalog.bend src/weight_types.bend src/policy_frame.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend toolchain.lock | bootstrap
+	@.toolchain/bend/bin/bend tests/plan_shapes_random.bend -o $@
+
+plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from the public files with cp_verify's own on the bundled files and 4 perturbations
+	@python3 scripts/plan-shapes-reference.py 2 > build/plan-shapes-reference.txt
+	@build/plan-shapes-random 2 | grep -v '^$$' > build/plan-shapes-random.txt
+	@diff build/plan-shapes-reference.txt build/plan-shapes-random.txt && echo "plan-shapes-diff: the four bundled configurations and 4 perturbations agree with cp_verify"
+
+plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
+	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt
+	@build/plan-shapes-random 8 | grep -v '^$$' > build/plan-shapes-random.txt
+	@diff build/plan-shapes-reference.txt build/plan-shapes-random.txt && echo "plan-shapes-soak: the four bundled configurations and 16 perturbations agree with cp_verify"
 
 FRAME_RECORD := .upstream/FlashProve/blocks/frame/examples/record.f2.txt
 FRAME_SMALL := .upstream/FlashProve/prover/examples/target_small_f2/policy.txt
