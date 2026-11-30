@@ -196,3 +196,55 @@ law mul_congruent_at_radix:
   for +b0: U32
   exs k: Nat
   {Nat.add(wide_input(Nat.mul(256n, 256n), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), a1, a0, b1, b0), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), k)) == Nat.add(value(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), mul_spec(Nat.mul(256n, 256n), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), a1, a0, b1, b0)), Nat.add(Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), k)), k)) : Nat}
+
+# sum3 as the extension product computes it, on the words of three 128-bit values, at radix q:
+# add the columns with their carries, reduce the low four words, fold the fifth limb back with
+# Gl.lower. sum3 is sum3_spec at the literal radix by reading Field.high_word and Field.Gl.reduce.
+def sum3_spec(+q: Nat, p3: U32, p2: U32, p1: U32, p0: U32, u3: U32, u2: U32, u1: U32, u0: U32, r3: U32, r2: U32, r1: U32, r0: U32) -> Gl.Gl:
+  +s0 = Gl.column(p0, u0, r0, 0n)
+  +s1 = Gl.column(p1, u1, r1, Nat.div(s0, q))
+  +s2 = Gl.column(p2, u2, r2, Nat.div(s1, q))
+  +s3 = Gl.column(p3, u3, r3, Nat.div(s2, q))
+  value = Gl.Gl.reduce_at(q, U32.from_nat(s3), U32.from_nat(s2), U32.from_nat(s1), U32.from_nat(s0))
+  Gl.Gl.lower(value, U32.from_nat(Nat.div(s3, q)))
+
+# Sum law 1. sum3's result is the sum of its three 128-bit inputs modulo p.
+law sum3_congruent:
+  for +q: Nat
+  for +e: {pow2(32n) == q : Nat}
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +p3: U32
+  for +p2: U32
+  for +p1: U32
+  for +p0: U32
+  for +u3: U32
+  for +u2: U32
+  for +u1: U32
+  for +u0: U32
+  for +r3: U32
+  for +r2: U32
+  for +r1: U32
+  for +r0: U32
+  exs k: Nat
+  {Nat.add(Nat.add(Nat.add(input(q, p3, p2, p1, p0), input(q, u3, u2, u1, u0)), input(q, r3, r2, r1, r0)), Nat.mul(q, k)) == Nat.add(value(q, sum3_spec(q, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0)), Nat.add(Nat.mul(q, Nat.mul(q, k)), k)) : Nat}
+
+# Sum law 2. sum3's result is canonical.
+law sum3_canonical:
+  for +q: Nat
+  for +e: {pow2(32n) == q : Nat}
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +p3: U32
+  for +p2: U32
+  for +p1: U32
+  for +p0: U32
+  for +u3: U32
+  for +u2: U32
+  for +u1: U32
+  for +u0: U32
+  for +r3: U32
+  for +r2: U32
+  for +r1: U32
+  for +r0: U32
+  {Nat.is_le(Nat.add(value(q, sum3_spec(q, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0)), q), Nat.mul(q, q)) == True{} : Bool}

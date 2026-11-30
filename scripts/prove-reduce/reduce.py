@@ -108,7 +108,7 @@ def main_leaf(l1, w, c1):
     K_dummy = "0n"
     goal0 = f"{{Nat.add({INPUT.text()}, Nat.mul(q, 0n)) == {GOAL_R(Num(0)).text()} : Nat}}"
     def absurd(hs):
-        try: return f"({K_dummy}, {refute(hs, goal0)})"
+        try: return (K_dummy, refute(hs, goal0))
         except ValueError: return None
     r0 = absurd(base)
     if r0: return r0, "refuted"
@@ -150,9 +150,9 @@ def main_leaf(l1, w, c1):
     else:
         K = Add(Add(Atom("X2"), Add(Atom("X3"), MulQ(Atom("X3")))), Num(w - 1))
     pf = derive_any(hyps, Add(INPUT, MulQ(K)), GOAL_R(K)).pf
-    return f"({K.text()}, {pf})", "proven"
+    return (K.text(), pf), "proven"
 
-cases, kinds = [], {}
+cases, kcases, kinds = [], [], {}
 for l1 in range(4):
     for w in range(4):
         for c1 in range(4):
@@ -162,11 +162,15 @@ for l1 in range(4):
                 print("FAILED", (l1, w, c1), ex, file=sys.stderr); raise
             kinds[(l1, w, c1)] = kind
             pat = lambda k, v: "3n+" + v if k == 3 else f"{k}n"
-            cases.append(f"    case {pat(l1,'t')} {pat(w,'u')} {pat(c1,'v')}:\n      {body}")
+            cases.append(f"    case {pat(l1,'t')} {pat(w,'u')} {pat(c1,'v')}:\n      {body[1]}")
+            kcases.append(f"    case {pat(l1,'t')} {pat(w,'u')} {pat(c1,'v')}:\n      {body[0]}")
 print("proven:", [k for k, v in kinds.items() if v == "proven"], file=sys.stderr)
 
 params = ["q", "r", "X0", "X1", "X2", "X3", "s0", "s1", "s2", "s3", "low", "l1", "l0", "el0", "sq", "w", "h0", "eh0",
           "F", "c1", "c0", "ec0", "Wv", "Hv", "S", "sS", "hv", "shv", "lov"]
+MP = [x for x in params if x not in ("l1", "w", "c1")]
+KMAIN = "kmain(l1, w, c1, cb, bb, " + ", ".join(MP) + ")"
+out.append("# The witness of core_main, case by case.\ndef kmain(l1: Nat, w: Nat, c1: Nat, +cb: Bool, +bb: Bool, " + ", ".join("+" + x + ": Nat" for x in MP) + ") -> Nat:\n  match l1 w c1:\n" + chr(10).join(kcases) + "\n")
 out.append(f'''# The value before the final adjustment, q * hv + lov, is the input modulo p = q^2 - q + 1:
 # input + q * K = q * hv + lov + q * (q * K) + K. Every case of the three column quotients l1,
 # w and c1 is either impossible or gives K.
@@ -197,8 +201,7 @@ law core_main:
   for +h8: {{Nat.add(hv, 2n) == Nat.add(S, Nat.mul(U32.to_nat(Bool.to_u32(bb)), q)) : Nat}}
   for +h8b: {{Nat.add(Nat.add(hv, 1n), shv) == q : Nat}}
   for +hlo: {{lov == c0 : Nat}}
-  exs K: Nat
-  {{Nat.add({INPUT.text()}, Nat.mul(q, K)) == {GOAL_R(Atom("K")).text()} : Nat}}
+  {{Nat.add({INPUT.text()}, Nat.mul(q, {KMAIN})) == {GOAL_R(Atom(KMAIN)).text()} : Nat}}
 
 def core_main(l1, w, c1, cb, bb, {", ".join(p for p in params if p not in ("l1","w","c1"))}, hq, hx0, hx1, hx2, hx3, h1, h2, h2b, hsq, h4, h4b, hF, h6, h6b, hW, hHv, h7, h7b, h8, h8b, hlo):
   match l1 w c1:
@@ -242,12 +245,12 @@ def final_leaf(o, z, bb2, kind):
         hyps.append(Eq(lov, Num(0), "hz0"))
     if kind == "cong":
         goal_t = lambda K: f"{{Nat.add({INPUT.text()}, Nat.mul(q, {K})) == {Add(VAL, Add(MulQ(MulQ(Atom(K))), Atom(K))).text()} : Nat}}"
+        K = Add(Atom("K0"), Num(1)) if g else Atom("K0")
         try:
-            return f"(0n, {refute(hyps, goal_t('0n'))})"
+            return refute(hyps, goal_t(K.text()))
         except ValueError:
             pass
-        K = Add(Atom("K0"), Num(1)) if g else Atom("K0")
-        return f"({K.text()}, {derive_any(hyps, Add(INPUT, MulQ(K)), Add(VAL, Add(MulQ(MulQ(K)), K))).pf})"
+        return derive_any(hyps, Add(INPUT, MulQ(K)), Add(VAL, Add(MulQ(MulQ(K)), K))).pf
     goal = f"{{Nat.is_le({Add(VAL, Atom('q')).text()}, Nat.mul(q, q)) == True{{}} : Bool}}"
     try:
         return refute(hyps, goal)
@@ -271,9 +274,9 @@ def final_body(kind):
                     # hv + 1 = q would make o true
                     lines.append(ind + "match shv:")
                     lines.append(ind + "  case 0n:")
-                    dummy = "(0n, " if kind == "cong" else ""
-                    tail = ")" if kind == "cong" else ""
-                    gt = (f"{{Nat.add({INPUT.text()}, Nat.mul(q, 0n)) == {Add(VAL, Add(MulQ(MulQ(Num(0))), Num(0))).text()} : Nat}}"
+                    dummy, tail = "", ""
+                    KB = Add(Atom("K0"), Num(1)) if (o and nzv) else Atom("K0")
+                    gt = (f"{{Nat.add({INPUT.text()}, Nat.mul(q, {KB.text()})) == {Add(VAL, Add(MulQ(MulQ(KB)), KB)).text()} : Nat}}"
                           if kind == "cong" else f"{{Nat.is_le({Add(VAL, Atom('q')).text()}, Nat.mul(q, q)) == True{{}} : Bool}}")
                     hv1 = derive([Eq(Add(Add(Atom("hv"), Num(1)), Num(0)), Atom("q"), "hhv")], Add(Atom("hv"), Num(1)), Atom("q"))
                     lines.append(ind + f"    {dummy}Empty.absurd({gt}, M.clash(ho2({hv1.pf}))){tail}")
@@ -282,9 +285,9 @@ def final_body(kind):
                 if not z:
                     lines.append(ind + "match lov:")
                     lines.append(ind + "  case 0n:")
-                    dummy = "(0n, " if kind == "cong" else ""
-                    tail = ")" if kind == "cong" else ""
-                    gt = (f"{{Nat.add({INPUT.text()}, Nat.mul(q, 0n)) == {Add(VAL, Add(MulQ(MulQ(Num(0))), Num(0))).text()} : Nat}}"
+                    dummy, tail = "", ""
+                    KB = Add(Atom("K0"), Num(1)) if (o and nzv) else Atom("K0")
+                    gt = (f"{{Nat.add({INPUT.text()}, Nat.mul(q, {KB.text()})) == {Add(VAL, Add(MulQ(MulQ(KB)), KB)).text()} : Nat}}"
                           if kind == "cong" else f"{{Nat.is_le({Add(VAL, Atom('q')).text()}, Nat.mul(q, q)) == True{{}} : Bool}}")
                     lines.append(ind + f"    {dummy}Empty.absurd({gt}, M.clash(Equal.sym(Bool, True{{}}, False{{}}, hz2({{==}})))){tail}")
                     lines.append(ind + "  case 1n+lv:")
@@ -295,8 +298,9 @@ def final_body(kind):
                 lines.append(ind + body)
     return "\n".join(lines)
 
-for kind, name, concl in (("cong", "core_cong", f'''  exs K: Nat
-  {{Nat.add({INPUT.text()}, Nat.mul(q, K)) == {Add(VAL, Add(MulQ(MulQ(Atom("K"))), Atom("K"))).text()} : Nat}}'''),
+out.append("# The witness of core_cong: one more p when the last step subtracts it.\ndef kfinal(o: Bool, nz: Bool, +K0: Nat) -> Nat:\n  match o nz:\n    case True{} True{}:\n      Nat.add(K0, 1n)\n    case True{} False{}:\n      K0\n    case False{} True{}:\n      K0\n    case False{} False{}:\n      K0\n")
+KF = "kfinal(o, nz, K0)"
+for kind, name, concl in (("cong", "core_cong", f'''  {{Nat.add({INPUT.text()}, Nat.mul(q, {KF})) == {Add(VAL, Add(MulQ(MulQ(Atom(KF))), Atom(KF))).text()} : Nat}}'''),
                           ("bound", "core_bound", f'''  {{Nat.is_le({Add(VAL, Atom('q')).text()}, Nat.mul(q, q)) == True{{}} : Bool}}''')):
     out.append(f'''law {name}:
   for +o: Bool
@@ -542,27 +546,51 @@ def final_call(name, k0, ht):
             f"O.usl(U32.sub({LO}, {GE})), O.usl({LO}), {HQ}, {ht}, {us(HI)}, {us(LO)}, {HO1}, {HO2}, {HZ1}, {HZ2}, {HR_}, {HL}, "
             f"{us(f'U32.sub({LO}, {GE})')})")
 
-out.append(f'''# Gl.reduce_at, named step by step: the value before the last step, with its witness K0.
-def pre(+q: Nat, +e: {{Laws.pow2(32n) == q : Nat}}, +r: Nat, +hq: {{Nat.add(4n, r) == q : Nat}}, +x3: U32, +x2: U32, +x1: U32, +x0: U32) -> &K: Nat -> {TCONG}:
+def split_top(t):
+    out_, d, cur = [], 0, ''
+    for ch in t:
+        if ch in '({[': d += 1
+        if ch in ')}]': d -= 1
+        if ch == ',' and d == 0: out_.append(cur.strip()); cur = ''
+        else: cur += ch
+    out_.append(cur.strip()); return out_
+KARGS = ", ".join(split_top(main_args)[:5 + len(MP)])
+GP = "+q: Nat, +e: {Laws.pow2(32n) == q : Nat}, +r: Nat, +hq: {Nat.add(4n, r) == q : Nat}, +x3: U32, +x2: U32, +x1: U32, +x0: U32"
+W0 = "rwit0(q, r, x3, x2, x1, x0)"
+WF = "rwit(q, r, x3, x2, x1, x0)"
+def tcong(K): return f"{{Nat.add({INPUT_X}, Nat.mul(q, {K})) == Nat.add(Nat.add(Nat.mul(q, {HV}), {LOV}), Nat.add(Nat.mul(q, Nat.mul(q, {K})), {K})) : Nat}}"
+TFINAL = f"{{Nat.add({INPUT_X}, Nat.mul(q, {WF})) == Nat.add(Nat.add(Nat.mul(q, {HR}), {LR}), Nat.add(Nat.mul(q, Nat.mul(q, {WF})), {WF})) : Nat}}"
+RV = "Nat.double(Nat.double(Li.pred(Laws.pow2(30n))))"
+out.append(f"""# Gl.reduce_at, named step by step. rwit0 is the multiple of p before the last step, rwit after it.
+def rwit0(+q: Nat, +r: Nat, +x3: U32, +x2: U32, +x1: U32, +x0: U32) -> Nat:
+  kmain({KARGS})
+
+def rwit(+q: Nat, +r: Nat, +x3: U32, +x2: U32, +x1: U32, +x0: U32) -> Nat:
+  kfinal({OO}, {NZ}, {W0})
+
+def pre({GP}) -> {tcong(W0)}:
   core_main({main_args})
 
-def finish_cong(+q: Nat, +e: {{Laws.pow2(32n) == q : Nat}}, +r: Nat, +hq: {{Nat.add(4n, r) == q : Nat}}, +x3: U32, +x2: U32, +x1: U32, +x0: U32, p: &K: Nat -> {TCONG}) ->
-    &K: Nat -> {{Nat.add({INPUT_X}, Nat.mul(q, K)) == Nat.add(Nat.add(Nat.mul(q, {HR}), {LR}), Nat.add(Nat.mul(q, Nat.mul(q, K)), K)) : Nat}}:
-  (k0, ht) = p
-  {final_call("core_cong", "k0", "ht")}
+def finish_cong({GP}, ht: {tcong(W0)}) -> {TFINAL}:
+  {final_call("core_cong", W0, "ht")}
 
-def finish_bound(+q: Nat, +e: {{Laws.pow2(32n) == q : Nat}}, +r: Nat, +hq: {{Nat.add(4n, r) == q : Nat}}, +x3: U32, +x2: U32, +x1: U32, +x0: U32, p: &K: Nat -> {TCONG}) ->
+def finish_bound({GP}, ht: {tcong(W0)}) ->
     {{Nat.is_le(Nat.add(Nat.add(Nat.mul(q, {HR}), {LR}), q), Nat.mul(q, q)) == True{{}} : Bool}}:
-  (k0, ht) = p
-  {final_call("core_bound", "k0", "ht")}
+  {final_call("core_bound", W0, "ht")}
+
+# The reduction is the input modulo p, with an explicit multiple of p: rwit(q, r, x3, x2, x1, x0).
+def reduce_cong_eq({GP}) ->
+    {{Nat.add(Laws.input(q, x3, x2, x1, x0), Nat.mul(q, {WF})) ==
+      Nat.add(Laws.value(q, Gl.Gl.reduce_at(q, x3, x2, x1, x0)), Nat.add(Nat.mul(q, Nat.mul(q, {WF})), {WF})) : Nat}}:
+  finish_cong(q, e, r, hq, x3, x2, x1, x0, pre(q, e, r, hq, x3, x2, x1, x0))
 
 def reduce_congruent(+q: Nat, +e: {{Laws.pow2(32n) == q : Nat}}, +x3: U32, +x2: U32, +x1: U32, +x0: U32) ->
     &k: Nat -> {{Nat.add(Laws.input(q, x3, x2, x1, x0), Nat.mul(q, k)) ==
       Nat.add(Laws.value(q, Gl.Gl.reduce_at(q, x3, x2, x1, x0)), Nat.add(Nat.mul(q, Nat.mul(q, k)), k)) : Nat}}:
-  finish_cong(q, e, Nat.double(Nat.double(Li.pred(Laws.pow2(30n)))), four(q, e), x3, x2, x1, x0, pre(q, e, Nat.double(Nat.double(Li.pred(Laws.pow2(30n)))), four(q, e), x3, x2, x1, x0))
+  (rwit(q, {RV}, x3, x2, x1, x0), reduce_cong_eq(q, e, {RV}, four(q, e), x3, x2, x1, x0))
 
 def reduce_canonical(+q: Nat, +e: {{Laws.pow2(32n) == q : Nat}}, +x3: U32, +x2: U32, +x1: U32, +x0: U32) ->
     {{Nat.is_le(Nat.add(Laws.value(q, Gl.Gl.reduce_at(q, x3, x2, x1, x0)), q), Nat.mul(q, q)) == True{{}} : Bool}}:
-  finish_bound(q, e, Nat.double(Nat.double(Li.pred(Laws.pow2(30n)))), four(q, e), x3, x2, x1, x0, pre(q, e, Nat.double(Nat.double(Li.pred(Laws.pow2(30n)))), four(q, e), x3, x2, x1, x0))
-''')
+  finish_bound(q, e, {RV}, four(q, e), x3, x2, x1, x0, pre(q, e, {RV}, four(q, e), x3, x2, x1, x0))
+""")
 open(sys.argv[1], 'w').write('\n'.join(out))

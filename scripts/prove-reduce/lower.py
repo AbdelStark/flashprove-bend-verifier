@@ -143,3 +143,47 @@ def lower_canonical({LP}) ->
   core_b({ARGS})
 """)
 open(sys.argv[1], 'w').write('\n'.join(out))
+
+# ---- the same for any element r, as sum3 passes the reduction's result ----
+GV = "Laws.value(q, r)"
+out2 = f'''
+def ghi(r: Gl.Gl) -> U32:
+  match r:
+    case Gl.Gl{{h, l}}:
+      h
+
+law lower_value_g:
+  for +r: Gl.Gl
+  for +x4: U32
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {{Nat.add(4n, r32) == q : Nat}}
+  for +e: {{Laws.pow2(32n) == q : Nat}}
+  for +hc: {{Nat.is_le(Nat.add({GV}, q), Nat.mul(q, q)) == True{{}} : Bool}}
+  for +dx: Nat
+  for +hx: {{Nat.add(Nat.add(U32.to_nat(x4), 2n), dx) == q : Nat}}
+  {{Nat.add(Nat.add(Laws.value(q, Gl.Gl.lower(r, x4)), Nat.mul(q, U32.to_nat(x4))), Nat.mul(q, U32.to_nat(Gl.borrow(ghi(r), x4)))) == Nat.add({GV}, Nat.add(Nat.mul(q, Nat.mul(q, U32.to_nat(Gl.borrow(ghi(r), x4)))), U32.to_nat(Gl.borrow(ghi(r), x4)))) : Nat}}
+
+def lower_value_g(r, x4, q, r32, hq, e, hc, dx, hx):
+  match r:
+    case Gl.Gl{{hi, lo}}:
+      lower_value(hi, lo, x4, q, r32, hq, e, Nat.sub(Nat.mul(q, q), Nat.add({RV}, q)), le_slack(Nat.add({RV}, q), Nat.mul(q, q), hc), dx, hx)
+
+law lower_canonical_g:
+  for +r: Gl.Gl
+  for +x4: U32
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {{Nat.add(4n, r32) == q : Nat}}
+  for +e: {{Laws.pow2(32n) == q : Nat}}
+  for +hc: {{Nat.is_le(Nat.add({GV}, q), Nat.mul(q, q)) == True{{}} : Bool}}
+  for +dx: Nat
+  for +hx: {{Nat.add(Nat.add(U32.to_nat(x4), 2n), dx) == q : Nat}}
+  {{Nat.is_le(Nat.add(Laws.value(q, Gl.Gl.lower(r, x4)), q), Nat.mul(q, q)) == True{{}} : Bool}}
+
+def lower_canonical_g(r, x4, q, r32, hq, e, hc, dx, hx):
+  match r:
+    case Gl.Gl{{hi, lo}}:
+      lower_canonical(hi, lo, x4, q, r32, hq, e, Nat.sub(Nat.mul(q, q), Nat.add({RV}, q)), le_slack(Nat.add({RV}, q), Nat.mul(q, q), hc), dx, hx)
+'''
+with open(sys.argv[1], 'a') as f: f.write(out2)

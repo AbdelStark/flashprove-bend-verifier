@@ -109,3 +109,42 @@ def lower_value(+hi: U32, +lo: U32, +x4: U32, +q: Nat, +r32: Nat, +hq: {Nat.add(
 def lower_canonical(+hi: U32, +lo: U32, +x4: U32, +q: Nat, +r32: Nat, +hq: {Nat.add(4n, r32) == q : Nat}, +e: {Laws.pow2(32n) == q : Nat}, +dr: Nat, +hr: {Nat.add(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(hi)), U32.to_nat(lo)), q), dr) == Nat.mul(q, q) : Nat}, +dx: Nat, +hx: {Nat.add(Nat.add(U32.to_nat(x4), 2n), dx) == q : Nat}) ->
     {Nat.is_le(Nat.add(Laws.value(q, Gl.Gl.lower(Gl.Gl{hi, lo}, x4)), q), Nat.mul(q, q)) == True{} : Bool}:
   core_b(U32.is_lt(hi, x4), U32.is_lt(U32.add(lo, Gl.borrow(hi, x4)), lo), U32.is_lt(U32.sub(hi, x4), Gl.borrow(hi, x4)), U32.is_lt(U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4)))), U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4))), q, r32, U32.to_nat(hi), U32.to_nat(lo), U32.to_nat(x4), U32.to_nat(U32.sub(hi, x4)), U32.to_nat(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4))), U32.to_nat(U32.add(lo, Gl.borrow(hi, x4))), U32.to_nat(U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4))))), O.usl(hi), O.usl(lo), O.usl(U32.sub(hi, x4)), O.usl(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4))), O.usl(U32.add(lo, Gl.borrow(hi, x4))), O.usl(U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4))))), dr, dx, hq, Equal.trans(Nat, Nat.add(U32.to_nat(U32.sub(hi, x4)), U32.to_nat(x4)), Nat.add(U32.to_nat(hi), Nat.mul(U32.to_nat(Gl.borrow(hi, x4)), Laws.pow2(32n))), Nat.add(U32.to_nat(hi), Nat.mul(U32.to_nat(Gl.borrow(hi, x4)), q)), W.borrow_exact(hi, x4), Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(hi), Nat.mul(U32.to_nat(Gl.borrow(hi, x4)), z)), Laws.pow2(32n), q, e)), Equal.trans(Nat, Nat.add(U32.to_nat(U32.add(lo, Gl.borrow(hi, x4))), Nat.mul(U32.to_nat(Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4)))), q)), Nat.add(U32.to_nat(U32.add(lo, Gl.borrow(hi, x4))), Nat.mul(U32.to_nat(Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4)))), Laws.pow2(32n))), Nat.add(U32.to_nat(lo), U32.to_nat(Gl.borrow(hi, x4))), Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(U32.add(lo, Gl.borrow(hi, x4))), Nat.mul(U32.to_nat(Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4)))), z)), q, Laws.pow2(32n), Equal.sym(Nat, Laws.pow2(32n), q, e)), W.carry_exact(lo, Gl.borrow(hi, x4))), Equal.trans(Nat, Nat.add(U32.to_nat(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4))), U32.to_nat(Gl.borrow(hi, x4))), Nat.add(U32.to_nat(U32.sub(hi, x4)), Nat.mul(U32.to_nat(Gl.borrow(U32.sub(hi, x4), Gl.borrow(hi, x4))), Laws.pow2(32n))), Nat.add(U32.to_nat(U32.sub(hi, x4)), Nat.mul(U32.to_nat(Gl.borrow(U32.sub(hi, x4), Gl.borrow(hi, x4))), q)), W.borrow_exact(U32.sub(hi, x4), Gl.borrow(hi, x4)), Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(U32.sub(hi, x4)), Nat.mul(U32.to_nat(Gl.borrow(U32.sub(hi, x4), Gl.borrow(hi, x4))), z)), Laws.pow2(32n), q, e)), Equal.trans(Nat, Nat.add(U32.to_nat(U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4))))), Nat.mul(U32.to_nat(Gl.carry(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4)))))), q)), Nat.add(U32.to_nat(U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4))))), Nat.mul(U32.to_nat(Gl.carry(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4)))))), Laws.pow2(32n))), Nat.add(U32.to_nat(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4))), U32.to_nat(Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4))))), Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4))))), Nat.mul(U32.to_nat(Gl.carry(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4)))))), z)), q, Laws.pow2(32n), Equal.sym(Nat, Laws.pow2(32n), q, e)), W.carry_exact(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4))))), O.u32_slack(hi, q, e), O.u32_slack(lo, q, e), O.u32_slack(U32.sub(hi, x4), q, e), O.u32_slack(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), q, e), O.u32_slack(U32.add(lo, Gl.borrow(hi, x4)), q, e), O.u32_slack(U32.add(U32.sub(U32.sub(hi, x4), Gl.borrow(hi, x4)), Gl.carry(lo, U32.add(lo, Gl.borrow(hi, x4)))), q, e), hr, hx)
+
+def ghi(r: Gl.Gl) -> U32:
+  match r:
+    case Gl.Gl{h, l}:
+      h
+
+law lower_value_g:
+  for +r: Gl.Gl
+  for +x4: U32
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e: {Laws.pow2(32n) == q : Nat}
+  for +hc: {Nat.is_le(Nat.add(Laws.value(q, r), q), Nat.mul(q, q)) == True{} : Bool}
+  for +dx: Nat
+  for +hx: {Nat.add(Nat.add(U32.to_nat(x4), 2n), dx) == q : Nat}
+  {Nat.add(Nat.add(Laws.value(q, Gl.Gl.lower(r, x4)), Nat.mul(q, U32.to_nat(x4))), Nat.mul(q, U32.to_nat(Gl.borrow(ghi(r), x4)))) == Nat.add(Laws.value(q, r), Nat.add(Nat.mul(q, Nat.mul(q, U32.to_nat(Gl.borrow(ghi(r), x4)))), U32.to_nat(Gl.borrow(ghi(r), x4)))) : Nat}
+
+def lower_value_g(r, x4, q, r32, hq, e, hc, dx, hx):
+  match r:
+    case Gl.Gl{hi, lo}:
+      lower_value(hi, lo, x4, q, r32, hq, e, Nat.sub(Nat.mul(q, q), Nat.add(Nat.add(Nat.mul(q, U32.to_nat(hi)), U32.to_nat(lo)), q)), le_slack(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(hi)), U32.to_nat(lo)), q), Nat.mul(q, q), hc), dx, hx)
+
+law lower_canonical_g:
+  for +r: Gl.Gl
+  for +x4: U32
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e: {Laws.pow2(32n) == q : Nat}
+  for +hc: {Nat.is_le(Nat.add(Laws.value(q, r), q), Nat.mul(q, q)) == True{} : Bool}
+  for +dx: Nat
+  for +hx: {Nat.add(Nat.add(U32.to_nat(x4), 2n), dx) == q : Nat}
+  {Nat.is_le(Nat.add(Laws.value(q, Gl.Gl.lower(r, x4)), q), Nat.mul(q, q)) == True{} : Bool}
+
+def lower_canonical_g(r, x4, q, r32, hq, e, hc, dx, hx):
+  match r:
+    case Gl.Gl{hi, lo}:
+      lower_canonical(hi, lo, x4, q, r32, hq, e, Nat.sub(Nat.mul(q, q), Nat.add(Nat.add(Nat.mul(q, U32.to_nat(hi)), U32.to_nat(lo)), q)), le_slack(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(hi)), U32.to_nat(lo)), q), Nat.mul(q, q), hc), dx, hx)

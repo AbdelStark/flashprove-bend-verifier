@@ -13,6 +13,7 @@ import ./proofs/bits.bend as Bi
 import ./proofs/mul32.bend as M32
 import ./proofs/wide.bend as Wd
 import ./proofs/lower.bend as Lw
+import ./proofs/sum3.bend as S3
 import ./proofs/reduce.bend as Rd
 
 def Laws.carry_exact(a, b):
@@ -56,3 +57,9 @@ def Laws.mul_canonical_at_radix(a1, a0, b1, b0):
 
 def Laws.mul_congruent_at_radix(a1, a0, b1, b0):
   Laws.mul_congruent(a1, a0, b1, b0, Nat.mul(256n, 256n), Nat.double(Nat.double(Li.pred(Laws.pow2(14n)))), Equal.trans(Nat, Nat.add(4n, Nat.double(Nat.double(Li.pred(Laws.pow2(14n))))), Laws.pow2(16n), Nat.mul(256n, 256n), Rd.four_gen(14n, Li.pred(Laws.pow2(14n)), Rd.pos(14n)), Equal.sym(Nat, Nat.mul(256n, 256n), Laws.pow2(16n), R.half_radix())), Equal.sym(Nat, Nat.mul(256n, 256n), Laws.pow2(16n), R.half_radix()), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.double(Nat.double(Li.pred(Laws.pow2(30n)))), Rd.four(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix())), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix()), {==})
+
+def Laws.sum3_congruent(q, e, r32, hq, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0):
+  (S3.sum3_wit(q, r32, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0), S3.sum3_cong_eq(q, e, r32, hq, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0))
+
+def Laws.sum3_canonical(q, e, r32, hq, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0):
+  S3.sum3_canonical(q, e, r32, hq, p3, p2, p1, p0, u3, u2, u1, u0, r3, r2, r1, r0)
