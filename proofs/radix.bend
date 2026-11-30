@@ -107,3 +107,19 @@ def radix() -> {Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)) == Laws.pow2(3
   Equal.trans(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)),
     Laws.pow2(Nat.add(Nat.add(8n, 8n), Nat.add(8n, 8n))), Laws.pow2(32n), quad(256n, 8n, b256()),
     Equal.cong(Nat, Nat, z => Laws.pow2(z), Nat.add(Nat.add(8n, 8n), Nat.add(8n, 8n)), 32n, {==}))
+
+# For a = 2^k, a * a = 2^(2k), with a and k abstract.
+law pair:
+  for +a: Nat
+  for +k: Nat
+  for e: {a == Laws.pow2(k) : Nat}
+  {Nat.mul(a, a) == Laws.pow2(Nat.add(k, k)) : Nat}
+
+def pair(a, k, e):
+  %Equal.sym(Nat, a, Laws.pow2(k), e) : {Nat.mul(_, _) == Laws.pow2(Nat.add(k, k)) : Nat}
+  pow2_add(k, k)
+
+# The half radix mulhi passes to mulhi_at is 2^16.
+def half_radix() -> {Nat.mul(256n, 256n) == Laws.pow2(16n) : Nat}:
+  Equal.trans(Nat, Nat.mul(256n, 256n), Laws.pow2(Nat.add(8n, 8n)), Laws.pow2(16n), pair(256n, 8n, b256()),
+    Equal.cong(Nat, Nat, z => Laws.pow2(z), Nat.add(8n, 8n), 16n, {==}))

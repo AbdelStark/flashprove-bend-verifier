@@ -14,10 +14,14 @@ def borrow(a: U32, b: U32) -> U32:
 
 # A 16-bit half times a 32-bit word fits in the pinned runtime's 48-bit Nat.
 # The second sum equals floor(a * b / 2^16), also strictly below 2^48.
-def mulhi(+a: U32, +b: U32) -> U32:
+# The half radix h = 2^16 is a parameter for the same reason as Gl.reduce_at's radix.
+def mulhi_at(+h: Nat, +a: U32, +b: U32) -> U32:
   low  = Nat.mul(U32.to_nat(U32.and(a, 65535)), U32.to_nat(b))
   high = Nat.mul(U32.to_nat(U32.shrn(a, 16n)), U32.to_nat(b))
-  U32.from_nat(Nat.div(Nat.add(high, Nat.div(low, 65536n)), 65536n))
+  U32.from_nat(Nat.div(Nat.add(high, Nat.div(low, h)), h))
+
+def mulhi(+a: U32, +b: U32) -> U32:
+  mulhi_at(Nat.mul(256n, 256n), a, b)
 
 def radix() -> Nat: Nat.mul(65536n, 65536n)
 
@@ -58,14 +62,18 @@ type P is Data:
 def mul32(+a: U32, +b: U32) -> P:
   P{mulhi(a, b), U32.mul(a, b)}
 
-def Gl.wide.join(p00: P, p01: P, p10: P, p11: P) -> W:
+# Carry the three middle columns of the product at radix q = 2^32.
+def Gl.wide.join_at(+q: Nat, p00: P, p01: P, p10: P, p11: P) -> W:
   P{+h00, +x0} = p00
   P{+h01, +l01} = p01
   P{+h10, +l10} = p10
   P{+h11, +l11} = p11
   +mid = column(h00, l01, l10, 0n)
-  +top = column(h01, h10, l11, high_word(mid))
-  W{U32.add(h11, U32.from_nat(high_word(top))), U32.from_nat(top), U32.from_nat(mid), x0}
+  +top = column(h01, h10, l11, Nat.div(mid, q))
+  W{U32.add(h11, U32.from_nat(Nat.div(top, q))), U32.from_nat(top), U32.from_nat(mid), x0}
+
+def Gl.wide.join(p00: P, p01: P, p10: P, p11: P) -> W:
+  Gl.wide.join_at(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), p00, p01, p10, p11)
 
 def Gl.wide(+a1: U32, +a0: U32, +b1: U32, +b0: U32) -> W:
   Gl.wide.join(mul32(a0, b0), mul32(a0, b1), mul32(a1, b0), mul32(a1, b1))
