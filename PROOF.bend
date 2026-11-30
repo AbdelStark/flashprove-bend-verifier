@@ -3,6 +3,7 @@ import ./LAWS.bend as Laws
 import ./proofs/words.bend as W
 import ./proofs/radix.bend as R
 import ./proofs/division.bend as D
+import ./proofs/wrap.bend as Wr
 
 def Laws.carry_exact(a, b):
   W.carry_exact(a, b)
