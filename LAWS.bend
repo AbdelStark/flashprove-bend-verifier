@@ -37,3 +37,51 @@ law borrow_exact:
 # the radix that definition passes: (2^8)^4 = 2^32.
 law radix:
   {Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)) == pow2(32n) : Nat}
+
+# The value of a reduced element, hi * q + lo, and of the input limbs, read at radix q.
+def value(+q: Nat, g: Gl.Gl) -> Nat:
+  match g:
+    case Gl.Gl{h, l}:
+      Nat.add(Nat.mul(q, U32.to_nat(h)), U32.to_nat(l))
+
+def input(+q: Nat, x3: U32, x2: U32, x1: U32, x0: U32) -> Nat:
+  Nat.add(U32.to_nat(x0), Nat.mul(q, Nat.add(U32.to_nat(x1), Nat.mul(q, Nat.add(U32.to_nat(x2), Nat.mul(q, U32.to_nat(x3)))))))
+
+# Reduction law 1. The reduction is canonical: its value is below p = q^2 - q + 1, stated without
+# subtraction as value + q <= q^2.
+law reduce_canonical:
+  for +q: Nat
+  for +e: {pow2(32n) == q : Nat}
+  for +x3: U32
+  for +x2: U32
+  for +x1: U32
+  for +x0: U32
+  {Nat.is_le(Nat.add(value(q, Gl.Gl.reduce_at(q, x3, x2, x1, x0)), q), Nat.mul(q, q)) == True{} : Bool}
+
+# Reduction law 2. The reduction is the input modulo p: input = value + k * p for some k, stated
+# without subtraction as input + q * k = value + q * (q * k) + k.
+law reduce_congruent:
+  for +q: Nat
+  for +e: {pow2(32n) == q : Nat}
+  for +x3: U32
+  for +x2: U32
+  for +x1: U32
+  for +x0: U32
+  exs k: Nat
+  {Nat.add(input(q, x3, x2, x1, x0), Nat.mul(q, k)) == Nat.add(value(q, Gl.Gl.reduce_at(q, x3, x2, x1, x0)), Nat.add(Nat.mul(q, Nat.mul(q, k)), k)) : Nat}
+
+# The same two laws at the radix Gl.reduce passes to Gl.reduce_at, (256 * 256) * (256 * 256).
+law reduce_canonical_at_radix:
+  for +x3: U32
+  for +x2: U32
+  for +x1: U32
+  for +x0: U32
+  {Nat.is_le(Nat.add(value(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Gl.Gl.reduce_at(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), x3, x2, x1, x0)), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n))), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)))) == True{} : Bool}
+
+law reduce_congruent_at_radix:
+  for +x3: U32
+  for +x2: U32
+  for +x1: U32
+  for +x0: U32
+  exs k: Nat
+  {Nat.add(input(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), x3, x2, x1, x0), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), k)) == Nat.add(value(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Gl.Gl.reduce_at(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), x3, x2, x1, x0)), Nat.add(Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), k)), k)) : Nat}
