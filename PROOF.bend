@@ -31,3 +31,6 @@ def Laws.reduce_canonical_at_radix(x3, x2, x1, x0):
 
 def Laws.reduce_congruent_at_radix(x3, x2, x1, x0):
   Rd.reduce_congruent(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix()), x3, x2, x1, x0)
+
+def Laws.half_radix():
+  R.half_radix()

@@ -85,3 +85,8 @@ law reduce_congruent_at_radix:
   for +x0: U32
   exs k: Nat
   {Nat.add(input(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), x3, x2, x1, x0), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), k)) == Nat.add(value(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Gl.Gl.reduce_at(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), x3, x2, x1, x0)), Nat.add(Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), k)), k)) : Nat}
+
+# The half radix. mulhi calls mulhi_at with 256 * 256, so that laws about the 32-bit product can be
+# proven for an abstract half radix; this law fixes it: 2^8 * 2^8 = 2^16.
+law half_radix:
+  {Nat.mul(256n, 256n) == pow2(16n) : Nat}
