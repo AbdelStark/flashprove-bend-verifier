@@ -34,7 +34,7 @@ docs-check:  ## mechanical anti-drift checks over the Markdown
 spikes: bootstrap upstream  ## time Bend kernels against C and Python references
 	@sh research/spikes/run.sh
 
-ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test  ## run local conformance checks (Actions also runs seeded fuzz cases)
+ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
 
 .PHONY: oracle generated-check
 
@@ -66,7 +66,20 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
-.PHONY: plans plans-reproduce plan-test
+.PHONY: plans plans-reproduce plan-test plan-numbers-diff
+
+build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
+	@mkdir -p build
+	@$(CXX) -std=c++17 -O2 -DBLK_FIELD=2 -I .upstream/FlashProve/blocks $< -o $@
+
+build/plan-numbers-random: tests/plan_numbers_random.bend src/plan_numbers.bend src/goldilocks.bend toolchain.lock | bootstrap
+	@.toolchain/bend/bin/bend tests/plan_numbers_random.bend -o $@
+
+plan-numbers-diff: build/plan-numbers-reference build/plan-numbers-random  ## compare the plan number layer with real.h on 10,000 random cases
+	@build/plan-numbers-reference 10000 > build/plan-numbers-reference.txt
+	@build/plan-numbers-random 10000 > build/plan-numbers-random.txt
+	@diff build/plan-numbers-reference.txt build/plan-numbers-random.txt && echo "plan-numbers-diff: 33 operations agree on 10000 cases"
+
 
 plans:  ## extract the four configuration-bound public plan bundles offline
 	@python3 scripts/plan-profiles.py install
