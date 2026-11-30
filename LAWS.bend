@@ -1,6 +1,7 @@
 import Base
 import ./src/goldilocks.bend as Gl
 import ./src/extension.bend as Ex
+import ./src/chain.bend as Ch
 
 # Laws for the verifier's arithmetic kernels (REQ-ASSURE-5). Each law is a claim about the code
 # in src/, stated over naturals. PROOF.bend proves each one; `make laws` checks them.
@@ -411,3 +412,14 @@ law e3_coef2:
   for +hcb2: {Nat.is_le(Nat.add(Nat.add(Nat.mul(q, U32.to_nat(b2h)), U32.to_nat(b2l)), q), Nat.mul(q, q)) == True{} : Bool}
   exs K: Nat
   {Nat.add(Nat.add(Nat.add(Nat.mul(value(q, Gl.Gl{a0h, a0l}), value(q, Gl.Gl{b2h, b2l})), Nat.mul(value(q, Gl.Gl{a1h, a1l}), value(q, Gl.Gl{b1h, b1l}))), Nat.mul(value(q, Gl.Gl{a2h, a2l}), value(q, Gl.Gl{b0h, b0l}))), Nat.mul(q, K)) == Nat.add(coef(q, 2n, e3_spec(h, q, a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l)), Nat.add(Nat.mul(q, Nat.mul(q, K)), K)) : Nat}
+
+# Decoding law. The decoders accept a 64-bit word as a field element only when
+# Ch.field_candidate(hi, lo) is nonzero; that happens exactly when hi * q + lo is canonical.
+law field_check:
+  for +hi: U32
+  for +lo: U32
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e: {pow2(32n) == q : Nat}
+  {U32.is_ne(Ch.field_candidate(hi, lo), 0) == Nat.is_le(Nat.add(value(q, Gl.Gl{hi, lo}), q), Nat.mul(q, q)) : Bool}
