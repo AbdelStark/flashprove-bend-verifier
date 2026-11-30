@@ -47,6 +47,7 @@ generated-check:  ## compare the checked-in hash kernel and reduction proofs to 
 	@mkdir -p build && python3 research/spikes/blake2b/gen.py kernel > build/hashlib.gen && cmp build/hashlib.gen src/hashlib.bend
 	@python3 scripts/prove-reduce/order.py build/order.gen && cmp build/order.gen proofs/order.bend
 	@python3 scripts/prove-reduce/reduce.py build/reduce.gen 2>/dev/null && cmp build/reduce.gen proofs/reduce.bend
+	@python3 scripts/prove-reduce/mul.py build/mul.gen && cmp build/mul.gen proofs/mul.bend
 
 .PHONY: lean-baseline benchmark-lean
 
