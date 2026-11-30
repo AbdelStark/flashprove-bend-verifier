@@ -43,8 +43,10 @@ oracle: build/cp_verify  ## build the unmodified pinned C++ verifier
 build/cp_verify: scripts/oracle-build.sh upstream.lock | upstream
 	@sh scripts/oracle-build.sh
 
-generated-check:  ## compare the checked-in hash kernel to the generator
+generated-check:  ## compare the checked-in hash kernel and reduction proofs to their generators
 	@mkdir -p build && python3 research/spikes/blake2b/gen.py kernel > build/hashlib.gen && cmp build/hashlib.gen src/hashlib.bend
+	@python3 scripts/prove-reduce/order.py build/order.gen && cmp build/order.gen proofs/order.bend
+	@python3 scripts/prove-reduce/reduce.py build/reduce.gen 2>/dev/null && cmp build/reduce.gen proofs/reduce.bend
 
 .PHONY: lean-baseline benchmark-lean
 
