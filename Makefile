@@ -34,7 +34,7 @@ docs-check:  ## mechanical anti-drift checks over the Markdown
 spikes: bootstrap upstream  ## time Bend kernels against C and Python references
 	@sh research/spikes/run.sh
 
-ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
+ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff plan-chains-check  ## run local conformance checks (Actions also runs seeded fuzz cases)
 
 .PHONY: oracle generated-check
 
@@ -66,6 +66,7 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
+.PHONY: plan-chains-check
 .PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff plan-shapes-soak
 
 build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
@@ -135,6 +136,10 @@ plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from th
 	@python3 scripts/plan-shapes-reference.py 2 > build/plan-shapes-reference.txt
 	@build/plan-shapes-random 2 | grep -v '^$$' > build/plan-shapes-random.txt
 	@diff build/plan-shapes-reference.txt build/plan-shapes-random.txt && echo "plan-shapes-diff: the four bundled configurations and 4 perturbations agree with cp_verify"
+
+plan-chains-check: | bootstrap upstream  ## derive the bundled configurations' chains in Bend and compare their parameter bytes with the bundled files
+	@.toolchain/bend/bin/bend tests/plan_chains.bend > build/plan-chains.txt
+	@python3 scripts/plan-chains-check.py < build/plan-chains.txt
 
 plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
 	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt

@@ -1,0 +1,562 @@
+import Base
+import ./plan_numbers.bend as N
+import ./plan_codes.bend as C
+import ./plan_plans.bend as P
+import ./plan_blocks.bend as B
+import ./plan_frames.bend as F
+import ./plan_shapes.bend as S
+import ./policy_frame.bend as Fr
+import ./weight_types.bend as G
+import ./hash_bytes.bend as H
+
+# The chains' plans and their parameter bytes: a port of the pinned blocks/frame/files.h
+# (add_table_chains, file_key, file_proof), blocks/frame/lin_frame.h (lin_size_of, the LIN chains),
+# blocks/iop/context.h (lay_trees, tree_sizes), blocks/iop/iopp.h (iopp_stages), blocks/iop/lin.h
+# (LinShape, its oracle messages) and blocks/chain/public.h (Binder: the parameter bytes). Each def
+# names the C++ it ports. The bytes are compared with the bundled parameter files by
+# `make plan-chains-check`.
+
+def big(+x: U32) -> N.Big:
+  N.Big.of_u32(x)
+
+def none_id() -> U32:
+  4294967295
+
+# --- iopp.h: Codes and iopp_stages
+
+type Code is Data:
+  Code{log_n: U32, ell: N.Big, r: N.Big}
+
+type Codes is Data:
+  Codes{base: List<&2, Code>, mask: List<&2, Code>}
+
+def code_of(c: C.CodeSize) -> Code:
+  C.CodeSize{_, l, e, r, _} = c
+  Code{l, e, r}
+
+def code_eq(a: Code, b: Code) -> Bool:
+  Code{al, ae, ar} = a
+  Code{bl, be, br} = b
+  U32.is_eq(al, bl) && C.big_eq(ae, be) && C.big_eq(ar, br)
+
+def code_at(xs: List<&2, Code>, +i: U32) -> Code:
+  match xs:
+    case []: Code{0, [], []}
+    case +x <> rest: Bool.pick(Code, U32.is_zero(i), x, code_at(rest, U32.sub(i, 1)))
+
+def code_log_n(c: Code) -> U32:
+  Code{l, _, _} = c
+  l
+
+def code_ell(c: Code) -> N.Big:
+  Code{_, e, _} = c
+  e
+
+def codes_base(c: Codes) -> List<&2, Code>:
+  Codes{b, _} = c
+  b
+
+def codes_mask(c: Codes) -> List<&2, Code>:
+  Codes{_, m} = c
+  m
+
+def find_code(xs: List<&2, Code>, +c: Code, +i: U32) -> U32:
+  match xs:
+    case []: i
+    case +x <> rest: Bool.pick(U32, code_eq(x, c), i, find_code(rest, c, U32.add(i, 1)))
+
+type Placed is Data:
+  Placed{list: List<&2, Code>, id: U32}
+
+def placed_list(p: Placed) -> List<&2, Code>:
+  Placed{l, _} = p
+  l
+
+def placed_id(p: Placed) -> U32:
+  Placed{_, i} = p
+  i
+
+# `place` in iopp_stages: the code's number, added at the end if new.
+def place(+xs: List<&2, Code>, +c: Code) -> Placed:
+  +i = find_code(xs, c, 0)
+  +n = U32.from_nat(List.length(&2, Code, xs))
+  Placed{Bool.pick(List<&2, Code>, U32.is_eq(i, n), List.append(&2, Code, xs, [c]), xs), i}
+
+type IoppStage is Data:
+  IoppStage{code: U32, mask_code: U32, k: U32, h: U32}
+
+type Staged is Data:
+  Staged{st: List<&2, IoppStage>, codes: Codes}
+
+def staged_st(x: Staged) -> List<&2, IoppStage>:
+  Staged{s, _} = x
+  s
+
+def staged_codes(x: Staged) -> Codes:
+  Staged{_, c} = x
+  c
+
+def mk_stage(+code: U32, +mask: U32, +k: U32, +h: U32) -> IoppStage:
+  IoppStage{code, mask, k, h}
+
+def iopp_stages.go(xs: List<&2, B.Stage>, +codes: Codes, +acc: List<&2, IoppStage>) -> Staged:
+  match xs:
+    case []: Staged{List.reverse(&2, IoppStage, acc), codes}
+    case x <> rest:
+      +g = B.st_g(x)
+      +pb = place(codes_base(codes), code_of(B.g_main(g)))
+      +pm = place(codes_mask(codes), code_of(B.g_mask(g)))
+      iopp_stages.go(rest, Codes{placed_list(pb), placed_list(pm)}, mk_stage(placed_id(pb), placed_id(pm), B.g_k(g), B.g_h(g)) <> acc)
+
+# iopp_stages
+def iopp_stages(+xs: List<&2, B.Stage>, +codes: Codes) -> Staged:
+  iopp_stages.go(xs, codes, [])
+
+def st_first(xs: List<&2, IoppStage>) -> IoppStage:
+  match xs:
+    case []: IoppStage{none_id(), none_id(), 0, 0}
+    case x <> _: x
+
+def is_code(s: IoppStage) -> U32:
+  IoppStage{c, _, _, _} = s
+  c
+
+def is_mask(s: IoppStage) -> U32:
+  IoppStage{_, m, _, _} = s
+  m
+
+def is_h(s: IoppStage) -> U32:
+  IoppStage{_, _, _, h} = s
+  h
+
+# --- relation.h, context.h: oracle messages and their trees
+
+# OracleShape (main_deg, mask_code and answers default to 1, 0 and 1 in C++).
+type OShape is Data:
+  OShape{name: String, code: U32, mask_code: U32, main_rows: N.Big, main_deg: U32, mask_rows: N.Big, answers: U32}
+
+type Notice is Data:
+  Notice{shape: OShape, leaf: U32}
+
+def mk_shape(+name: String, +code: U32, +mask_code: U32, +main_rows: N.Big, +main_deg: U32, +mask_rows: N.Big, +answers: U32) -> OShape:
+  OShape{name, code, mask_code, main_rows, main_deg, mask_rows, answers}
+
+def mk_notice(+o: OShape, +leaf: U32) -> Notice:
+  Notice{o, leaf}
+
+def no_shape() -> OShape:
+  OShape{"", none_id(), 0, [], 1, [], 1}
+
+def o_main(o: OShape) -> N.Big:
+  OShape{_, _, _, m, _, _, _} = o
+  m
+
+def o_mask(o: OShape) -> N.Big:
+  OShape{_, _, _, _, _, m, _} = o
+  m
+
+def o_code(o: OShape) -> U32:
+  OShape{_, c, _, _, _, _, _} = o
+  c
+
+def o_mask_code(o: OShape) -> U32:
+  OShape{_, _, c, _, _, _, _} = o
+  c
+
+def n_shape(n: Notice) -> OShape:
+  Notice{o, _} = n
+  o
+
+def n_leaf(n: Notice) -> U32:
+  Notice{_, l} = n
+  l
+
+def n_main(n: Notice) -> Bool:
+  Bool.not(C.big_zero(o_main(n_shape(n))))
+
+def n_log_n(+codes: Codes, n: Notice) -> U32:
+  code_log_n(code_at(codes_base(codes), o_code(n_shape(n))))
+
+# A tree of lay_trees: its leaf class, whether it has main rows, and their log_n.
+type TKey is Data:
+  TKey{leaf: U32, main: Bool, log_n: U32}
+
+def key_fits(+k: TKey, +n: Notice, +codes: Codes) -> Bool:
+  TKey{l, m, g} = k
+  match m:
+    case True{}: U32.is_eq(l, n_leaf(n)) && (Bool.not(n_main(n)) || U32.is_eq(g, n_log_n(codes, n)))
+    case False{}: U32.is_eq(l, n_leaf(n)) && Bool.not(n_main(n))
+
+def find_key(ks: List<&2, TKey>, +n: Notice, +codes: Codes, +i: U32) -> U32:
+  match ks:
+    case []: i
+    case +k <> rest: Bool.pick(U32, key_fits(k, n, codes), i, find_key(rest, n, codes, U32.add(i, 1)))
+
+def mk_key(+n: Notice, +codes: Codes) -> TKey:
+  TKey{n_leaf(n), n_main(n), Bool.pick(U32, n_main(n), n_log_n(codes, n), 0)}
+
+# One pass of lay_trees: the oracle messages with main rows (main) or without.
+def keys.pass(ns: List<&2, Notice>, +main: Bool, +codes: Codes, +ks: List<&2, TKey>) -> List<&2, TKey>:
+  match ns:
+    case []: ks
+    case +n <> rest:
+      +new = Bool.not(Bool.xor(n_main(n), main)) && U32.is_eq(find_key(ks, n, codes, 0), U32.from_nat(List.length(&2, TKey, ks)))
+      keys.pass(rest, main, codes, Bool.pick(List<&2, TKey>, new, List.append(&2, TKey, ks, [mk_key(n, codes)]), ks))
+
+# One tree's sizes, from the oracle messages that lay_trees puts into it.
+type TAcc is Data:
+  TAcc{name: String, main_w: N.Big, mask_w: N.Big, zk: U32, has_main: Bool, log_n: U32, one: Bool}
+
+def tacc.add_shape(+a: TAcc, o: OShape, +codes: Codes) -> TAcc:
+  TAcc{+name, +mw, +kw, +zk, +hm, +ln, +one} = a
+  OShape{+nm, _, +mc, +mr, +md, +kr, +ans} = o
+  +zl = code_log_n(code_at(codes_mask(codes), mc))
+  TAcc{Bool.pick(String, String.is_empty(name), "tree of " ++ nm, name ++ "; " ++ nm), N.Big.add(mw, N.Big.mul(mr, big(md))),
+    N.Big.add(kw, N.Big.mul(kr, [3])), Bool.pick(U32, C.big_zero(kr), zk, zl), hm, ln, one || U32.is_zero(ans)}
+
+def tacc.fold(ns: List<&2, Notice>, +ks: List<&2, TKey>, +i: U32, +codes: Codes, +a: TAcc) -> TAcc:
+  match ns:
+    case []: a
+    case +n <> rest: tacc.fold(rest, ks, i, codes, Bool.pick(TAcc, U32.is_eq(find_key(ks, n, codes, 0), i), tacc.add_shape(a, n_shape(n), codes), a))
+
+def tacc.tree(a: TAcc) -> B.TreeSize:
+  TAcc{name, mw, kw, zk, hm, ln, one} = a
+  B.TreeSize{name, Bool.pick(U32, hm, ln, zk), N.Big.mul(N.Big.add(mw, kw), [8]), one, [], False{}}
+
+def trees.go(ks: List<&2, TKey>, +all: List<&2, TKey>, +ns: List<&2, Notice>, +codes: Codes, +i: U32) -> List<&2, B.TreeSize>:
+  match ks:
+    case []: []
+    case TKey{_, m, l} <> rest:
+      tacc.tree(tacc.fold(ns, all, i, codes, TAcc{"", [], [], 0, m, l, False{}})) <> trees.go(rest, all, ns, codes, U32.add(i, 1))
+
+# tree_sizes (with lay_trees): one TreeSize per tree, those with main rows first.
+def tree_sizes(+codes: Codes, +ns: List<&2, Notice>) -> List<&2, B.TreeSize>:
+  +ks = keys.pass(ns, False{}, codes, keys.pass(ns, True{}, codes, []))
+  trees.go(ks, ks, ns, codes, 0)
+
+def tree_count(+codes: Codes, +ns: List<&2, Notice>) -> U32:
+  U32.from_nat(List.length(&2, B.TreeSize, tree_sizes(codes, ns)))
+
+# Send::cube(codes, shape).bits
+def cube_bits(+codes: Codes, o: OShape) -> U32:
+  OShape{_, +code, +mc, +mr, _, +kr, _} = o
+  +me = code_ell(code_at(codes_base(codes), code))
+  +ke = code_ell(code_at(codes_mask(codes), mc))
+  +hm = Bool.not(C.big_zero(mr))
+  +hk = Bool.not(C.big_zero(kr))
+  +mb = Bool.pick(U32, hm, U32.add(C.ceil_log2(mr), C.ceil_log2(me)), 0)
+  +kb = Bool.pick(U32, hk, U32.add(C.ceil_log2(kr), C.ceil_log2(ke)), 0)
+  Bool.pick(U32, hm && hk, U32.add(U32.max(mb, kb), 1), U32.add(mb, kb))
+
+# fold_mask_notice(lin_fold_shape(test, leaf))
+def fold_mask_notice(+test: List<&2, IoppStage>, +leaf: U32) -> Notice:
+  +f = st_first(test)
+  Notice{OShape{"fold mask", none_id(), is_mask(f), [], 1, N.Big.two_to(is_h(f)), 0}, leaf}
+
+# --- lin.h: LinShape, as lin_sized builds it
+
+type LinShape is Data:
+  LinShape{index: Code, v: U32, answers: U32, salt_bytes: U32, u: OShape, columns: N.Big, k_lo: U32, matrix_rows: N.Big,
+    omega: OShape, w: OShape, shared_split: OShape, input: OShape, test_u: List<&2, IoppStage>, test_omega: List<&2, IoppStage>,
+    test_own: List<&2, IoppStage>, shared_mask_code: U32, own_mask_code: U32}
+
+def ls_u(x: LinShape) -> OShape:
+  LinShape{_, _, _, _, u, _, _, _, _, _, _, _, _, _, _, _, _} = x
+  u
+
+def ls_omega(x: LinShape) -> OShape:
+  LinShape{_, _, _, _, _, _, _, _, o, _, _, _, _, _, _, _, _} = x
+  o
+
+def ls_w(x: LinShape) -> OShape:
+  LinShape{_, _, _, _, _, _, _, _, _, w, _, _, _, _, _, _, _} = x
+  w
+
+def ls_split(x: LinShape) -> OShape:
+  LinShape{_, _, _, _, _, _, _, _, _, _, s, _, _, _, _, _, _} = x
+  s
+
+def ls_input(x: LinShape) -> OShape:
+  LinShape{_, _, _, _, _, _, _, _, _, _, _, i, _, _, _, _, _} = x
+  i
+
+def ls_test_u(x: LinShape) -> List<&2, IoppStage>:
+  LinShape{_, _, _, _, _, _, _, _, _, _, _, _, t, _, _, _, _} = x
+  t
+
+def ls_test_omega(x: LinShape) -> List<&2, IoppStage>:
+  LinShape{_, _, _, _, _, _, _, _, _, _, _, _, _, t, _, _, _} = x
+  t
+
+def ls_test_own(x: LinShape) -> List<&2, IoppStage>:
+  LinShape{_, _, _, _, _, _, _, _, _, _, _, _, _, _, t, _, _} = x
+  t
+
+def ls_k_row(x: LinShape) -> U32:
+  LinShape{_, _, _, _, _, _, _, m, _, _, _, _, _, _, _, _, _} = x
+  C.ceil_log2(m)
+
+def ls_k_lo(x: LinShape) -> U32:
+  LinShape{_, _, _, _, _, _, k, _, _, _, _, _, _, _, _, _, _} = x
+  k
+
+def ls_columns(x: LinShape) -> N.Big:
+  LinShape{_, _, _, _, _, c, _, _, _, _, _, _, _, _, _, _, _} = x
+  c
+
+def ls_answers(x: LinShape) -> U32:
+  LinShape{_, _, a, _, _, _, _, _, _, _, _, _, _, _, _, _, _} = x
+  a
+
+# LinShape::shared_split_needed
+def ls_split_needed(+x: LinShape) -> Bool:
+  U32.is_ne(o_code(ls_u(x)), o_code(ls_omega(x)))
+
+# lin_rows_of(entries, 2^log_ell, rows_high = true)
+def rows_of(+entries: N.Big, +log_ell: U32) -> N.Big:
+  N.Big.shr(N.Big.add(entries, N.Big.sub(N.Big.two_to(log_ell), [1])), log_ell)
+
+def line_log_ell(+L: F.Line) -> U32:
+  F.line_log_ell(L)
+
+def lin_line(+f: Fr.Frame, +one_time: Bool, +i: Nat) -> F.Line:
+  F.group_line(f, Nat.add(Bool.pick(Nat, one_time, 4n, 1n), i))
+
+type LinBuilt is Data:
+  LinBuilt{S: LinShape, codes: Codes}
+
+def lb_S(x: LinBuilt) -> LinShape:
+  LinBuilt{s, _} = x
+  s
+
+def lb_codes(x: LinBuilt) -> Codes:
+  LinBuilt{_, c} = x
+  c
+
+def lin_shape.mk(+s: C.Setting, +f: Fr.Frame, +T: B.TableSize, +one_time: Bool, +matrix_rows: N.Big, +input_rows: N.Big, +columns: N.Big,
+    +tu: List<&2, IoppStage>, +tom: List<&2, IoppStage>, +to: List<&2, IoppStage>, +codes: Codes) -> LinBuilt:
+  Fr.Frame{_, _, _, _, _, _, _, +b, _, _, _, +blk} = f
+  +ic = B.t_code(T)
+  +n = C.Setting.samples(s)
+  +k_lo = U32.sub(blk, b)
+  +lr = C.ceil_log2(B.cs_r(ic))
+  +entries = N.Big.add(N.Big.shl(rows_of(B.cs_ell(ic), lr), lr), B.cs_r(ic))
+  +lo = line_log_ell(lin_line(f, one_time, 1n))
+  +cols = N.Big.two_to(U32.add(k_lo, B.t_v(T)))
+  +w_main = rows_of(cols, lo)
+  +w_mask = Bool.pick(N.Big, C.big_lt(N.Big.sub(N.Big.shl(w_main, lo), cols), big(n)), [1], [])
+  +u = mk_shape("the folded row", is_code(st_first(tu)), 0, rows_of(N.Big.add(entries, big(n)), line_log_ell(lin_line(f, one_time, 0n))), 3, [], n)
+  +om = mk_shape("Omega", is_code(st_first(to)), 0, rows_of(N.Big.add(matrix_rows, big(n)), lo), 3, [], n)
+  +w = mk_shape("W", is_code(st_first(to)), is_mask(st_first(to)), w_main, 3, w_mask, n)
+  +sp = mk_shape("the mask of the split between Omega and the folded row", none_id(), is_mask(st_first(tu)), [], 3, [1], n)
+  +inp = mk_shape("a request's masks", none_id(), is_mask(st_first(to)), [], 3, input_rows, n)
+  LinBuilt{LinShape{code_of(ic), B.t_v(T), n, B.set_salt_bytes(s), u, columns, k_lo, matrix_rows, om, w, sp, inp, tu, tom, to,
+    is_mask(st_first(tu)), is_mask(st_first(to))}, codes}
+
+# The shapes and codes of lin_sized's "shapes" and "codes and stages" steps, from its sizes.
+# shortcut: rows_high, masks_ahead and masks_ride at their defaults (true), as lin_lines leaves them; a frame line for them would need them here.
+def lin_shape(+s: C.Setting, +f: Fr.Frame, +T: B.TableSize, +one_time: Bool, +matrix_rows: N.Big, +input_rows: N.Big, +x: F.LinSized, +codes: Codes) -> LinBuilt:
+  F.LinSized{+folded, +omega, +own, +columns, _, _} = x
+  +a = iopp_stages(F.sz_stages(folded), codes)
+  +split = Bool.not(List.is_empty(&2, B.Stage, F.sz_stages(omega)))
+  +b2 = Bool.pick(Staged, split, iopp_stages(F.sz_stages(omega), staged_codes(a)), Staged{[], staged_codes(a)})
+  +c = iopp_stages(F.sz_stages(own), staged_codes(b2))
+  lin_shape.mk(s, f, T, one_time, matrix_rows, input_rows, columns, staged_st(a), staged_st(b2), staged_st(c), staged_codes(c))
+
+# lin_message_w, lin_message_u, lin_message_omega (masks_ahead; a request's split never needed: W has Omega's code)
+def lin_message_w(+S: LinShape) -> List<&2, Notice>:
+  [mk_notice(ls_w(S), 0), fold_mask_notice(ls_test_own(S), 0)]
+
+def lin_message_u(+S: LinShape) -> List<&2, Notice>:
+  [mk_notice(ls_u(S), 0), fold_mask_notice(ls_test_u(S), 0)]
+
+def lin_message_omega(+S: LinShape) -> List<&2, Notice>:
+  Bool.pick(List<&2, Notice>, ls_split_needed(S), [mk_notice(ls_omega(S), 1), mk_notice(ls_split(S), 2)], [mk_notice(ls_omega(S), 1)])
+
+# --- lin_frame.h: LIN's share of the chains
+
+def stages_g0(xs: List<&2, B.Stage>) -> B.GroupSize:
+  match xs:
+    case []: B.GroupSize.make("", B.cs_none(), B.cs_none(), 0, 0)
+    case x <> _: B.st_g(x)
+
+def g0(+x: F.Sizes) -> B.GroupSize:
+  stages_g0(F.sz_stages(x))
+
+def mk_sample(+bits: U32, +gs: List<&2, B.GroupSize>) -> B.SampleSize:
+  B.SampleSize{bits, gs}
+
+# lin_size_of
+def lin_size_of(+codes: Codes, +S: LinShape, +x: F.LinSized, +instances: N.Big, +one_time: Bool) -> B.LinSize:
+  F.LinSized{+folded, +omega, +own, _, _, _} = x
+  +split = ls_split_needed(S)
+  +around = Bool.pick(B.GroupSize, split, g0(omega), g0(folded))
+  +beside = Bool.pick(List<&2, B.SampleSize>, split, [mk_sample(cube_bits(codes, ls_split(S)), [g0(folded), g0(omega)])], [])
+  B.LinSize{mk_sample(cube_bits(codes, ls_w(S)), [g0(own)]), mk_sample(cube_bits(codes, ls_u(S)), [g0(folded)]),
+    mk_sample(cube_bits(codes, ls_omega(S)), [around, g0(own)]), instances, ls_k_lo(S), ls_k_row(S), [], beside, one_time,
+    tree_count(codes, lin_message_w(S)), tree_count(codes, lin_message_u(S)), tree_count(codes, lin_message_omega(S))}
+
+def nth_tree(xs: List<&2, B.TreeSize>, +i: U32) -> B.TreeSize:
+  match xs:
+    case []: B.TreeSize.make("", 0, [])
+    case +x <> rest: Bool.pick(B.TreeSize, U32.is_zero(i), x, nth_tree(rest, U32.sub(i, 1)))
+
+def from_another_chain(t: B.TreeSize) -> B.TreeSize:
+  B.TreeSize{n, l, b, o, k, _} = t
+  B.TreeSize{n, l, b, o, k, True{}}
+
+def lin_plan_shared.tests(split: Bool, +d: P.Draft, +x: F.LinSized, +trees: List<&2, B.TreeSize>, +with_omega: List<&2, B.TreeSize>, +rows: N.Big, +n: N.Big) -> P.Draft:
+  match split:
+    case True{}:
+      F.LinSized{+folded, +omega, _, _, _, _} = x
+      +d2 = B.plan_iopp(B.plan_split(d, "Omega against the folded row"), "folded row", F.sz_stages(folded),
+        List.append(&2, B.TreeSize, trees, [nth_tree(with_omega, 1)]), rows, 0, True{})
+      B.plan_iopp(d2, "Omega", F.sz_stages(omega), with_omega, N.Big.add([1], N.Big.mul([2], n)), 1, True{})
+    case False{}:
+      F.LinSized{+folded, _, _, _, _, _} = x
+      B.plan_iopp(d, "folded row and Omega", F.sz_stages(folded), List.append(&2, B.TreeSize, trees, [nth_tree(with_omega, 0)]), rows, 0, True{})
+
+def lin_plan_shared.after(laid: B.Laid, +codes: Codes, +S: LinShape, +x: F.LinSized) -> P.Draft:
+  B.Laid{+d, +nu, _} = laid
+  +n = big(C.Setting.samples(P.Draft.set(d)))
+  +rows = N.Big.add(N.Big.add(N.Big.add(big(ls_answers(S)), nu), [1]), N.Big.mul([2], n))
+  lin_plan_shared.tests(ls_split_needed(S), d, x, tree_sizes(codes, lin_message_u(S)), tree_sizes(codes, lin_message_omega(S)), rows, n)
+
+# lin_plan_shared
+def lin_plan_shared(+d: P.Draft, +codes: Codes, +S: LinShape, +x: F.LinSized, +T: B.TableSize, +instances: N.Big, +one_time: Bool, +table_tree: B.TreeSize) -> P.Draft:
+  lin_plan_shared.after(B.plan_lin_shared(d, "table", T, lin_size_of(codes, S, x, instances, one_time), table_tree), codes, S, x)
+
+# lin_plan_second
+def lin_plan_second(+d: P.Draft, +codes: Codes, +S: LinShape, +x: F.LinSized, +input_trees: List<&2, B.TreeSize>) -> P.Draft:
+  F.LinSized{_, _, +own, _, _, _} = x
+  +n = big(C.Setting.samples(P.Draft.set(d)))
+  +omega = from_another_chain(nth_tree(tree_sizes(codes, lin_message_omega(S)), 0))
+  +trees = List.append(&2, B.TreeSize, List.append(&2, B.TreeSize, input_trees, tree_sizes(codes, lin_message_w(S))), [omega])
+  B.plan_iopp(d, "a request's own test", F.sz_stages(own), trees, N.Big.add([2], N.Big.mul([3], n)), 0, True{})
+
+# --- files.h: new_chain, table_tree_of, add_table_chains
+
+def set_f_bytes(s: C.Setting) -> U32:
+  C.Setting{_, _, _, _, f, _, _, _, _, _, _, _, _, _, _, _, _, _, _} = s
+  f
+
+def set_position_bytes(s: C.Setting) -> U32:
+  C.Setting{_, _, _, _, _, _, _, _, _, p, _, _, _, _, _, _, _, _, _} = s
+  p
+
+def new_chain(+s: C.Setting, +scope: C.Scope) -> P.Draft:
+  P.Draft.begin_scope(P.Draft.new(s, "proof"), scope)
+
+def table_tree_of(+s: C.Setting, +f: Fr.Frame) -> B.TreeSize:
+  Fr.Frame{_, _, _, _, _, _, _, +b, +n, _, _, _} = f
+  B.TreeSize.make("table", n, N.Big.shl(big(set_f_bytes(s)), b))
+
+# add_table_chains: the shared chain and the second chain.
+def shared_chain(+s: C.Setting, +f: Fr.Frame, +T: B.TableSize, +codes: Codes, +S: LinShape, +x: F.LinSized, +one_time: Bool) -> P.Planned:
+  Fr.Frame{_, +slots, _, _, _, _, _, _, _, _, _, _} = f
+  +scope = Bool.pick(C.Scope, one_time, C.ScopeOnce{}, C.ScopeShared{})
+  +instances = Bool.pick(N.Big, one_time, [1], big(slots))
+  +d = B.plan_chain_start(new_chain(s, scope), "shared chain", False{})
+  P.Draft.finish(B.plan_seal(lin_plan_shared(d, codes, S, x, T, instances, one_time, table_tree_of(s, f)), "shared chain"))
+
+def second_chain(+s: C.Setting, +codes: Codes, +S: LinShape, +x: F.LinSized, +one_time: Bool) -> P.Planned:
+  +scope = Bool.pick(C.Scope, one_time, C.ScopeOnce{}, C.ScopeRequest{})
+  +d = B.plan_chain_start(new_chain(s, scope), "second chain", True{})
+  P.Draft.finish(lin_plan_second(d, codes, S, x, tree_sizes(codes, [mk_notice(ls_input(S), 0)])))
+
+# --- public.h: the Binder's parameter bytes
+
+def u64b(+x: N.Big) -> H.Bytes:
+  match x:
+    case []: H.word(0)
+    case +a <> rest:
+      match rest:
+        case []: H.word(a)
+        case +b <> _: H.cat([H.le(a), H.le(b)])
+
+def u32b(+x: U32) -> H.Bytes:
+  H.word(x)
+
+def boolb(+x: Bool) -> H.Bytes:
+  H.word(Bool.to_u32(x))
+
+def text(s: String) -> H.Bytes:
+  match s:
+    case SNil{}: []
+    case SCon{c, tail}: Char.to_u32(c) <> text(tail)
+
+def len64(+b: H.Bytes) -> H.Bytes:
+  u64b(S.nat(H.length(b)))
+
+def strb(+s: String) -> H.Bytes:
+  +t = text(s)
+  H.cat([len64(t), t])
+
+def item(+name: String, +body: H.Bytes) -> H.Bytes:
+  H.cat([strb(name), len64(body), body])
+
+def code_bytes(c: Code) -> H.Bytes:
+  Code{l, e, r} = c
+  H.cat([u32b(l), u64b(e), u64b(r)])
+
+def codes_list_bytes(xs: List<&2, Code>) -> H.Bytes:
+  match xs:
+    case []: []
+    case x <> rest: H.cat([code_bytes(x), codes_list_bytes(rest)])
+
+def vec_bytes(+n: Nat, +body: H.Bytes) -> H.Bytes:
+  H.cat([u64b(S.nat(n)), body])
+
+def codes_bytes(c: Codes) -> H.Bytes:
+  Codes{+b, +m} = c
+  H.cat([vec_bytes(List.length(&2, Code, b), codes_list_bytes(b)), vec_bytes(List.length(&2, Code, m), codes_list_bytes(m))])
+
+def shape_bytes(o: OShape) -> H.Bytes:
+  OShape{_, c, mc, +mr, d, +kr, a} = o
+  +hm = Bool.not(C.big_zero(mr))
+  +hk = Bool.not(C.big_zero(kr))
+  H.cat([u32b(Bool.pick(U32, hm, c, none_id())), u32b(Bool.pick(U32, hk, mc, none_id())), u64b(mr), u32b(Bool.pick(U32, hm, d, 1)), u64b(kr), u32b(a)])
+
+def stage_bytes(s: IoppStage) -> H.Bytes:
+  IoppStage{c, m, k, h} = s
+  H.cat([u32b(c), u32b(m), u32b(k), u32b(h)])
+
+def stages_list_bytes(xs: List<&2, IoppStage>) -> H.Bytes:
+  match xs:
+    case []: []
+    case x <> rest: H.cat([stage_bytes(x), stages_list_bytes(rest)])
+
+def stages_bytes(+xs: List<&2, IoppStage>) -> H.Bytes:
+  vec_bytes(List.length(&2, IoppStage, xs), stages_list_bytes(xs))
+
+# public_bytes(LinShape), with FoldeqShape and IndexShape (rows_high, masks_ahead, masks_ride true;
+# the leaf classes at their defaults; a request's split never needed).
+def lin_shape_bytes(S: LinShape) -> H.Bytes:
+  LinShape{ic, v, a, salt, u, cols, k_lo, rows, om, w, sp, _, tu, to, town, smc, omc} = S
+  H.cat([code_bytes(ic), u32b(v), u32b(a), u32b(salt), shape_bytes(u), boolb(True{}), u32b(0), u64b(cols),
+    u32b(k_lo), u64b(rows), shape_bytes(om), shape_bytes(w), boolb(True{}), boolb(True{}), shape_bytes(sp), shape_bytes(no_shape()),
+    u32b(1), u32b(2), u32b(0), u32b(3), u32b(smc), u32b(omc), boolb(True{}),
+    stages_bytes(tu), stages_bytes(to), stages_bytes(town), stages_bytes([]), boolb(True{})])
+
+def round_bytes(r: P.PlanRound) -> H.Bytes:
+  P.PlanRound{name, _, _, _, _, _, _, wb, count, _, mb, roots, answers, de, dn, dp, ln, dt, rows, _, _, _, _, _, _} = r
+  H.cat([strb(name), u64b(count), u32b(wb), u64b(mb), u32b(roots), u32b(answers), u64b(de), u64b(dn), u64b(dp), u32b(ln), u64b(dt), u64b(rows)])
+
+def rounds_bytes(rs: List<&2, P.PlanRound>) -> H.Bytes:
+  match rs:
+    case []: []
+    case r <> rest: H.cat([round_bytes(r), rounds_bytes(rest)])
+
+# Binder(label, plan): the version item, then write_plan.
+def plan_bytes(p: P.Planned) -> H.Bytes:
+  P.Planned{+s, +rs, _, _, _, _} = p
+  H.cat([item("the format's version", [72, 56, 50, 49, 0, 0, 0, 0]), u32b(2), u32b(1), u32b(B.set_salt_bytes(s)), u32b(B.set_nonce_bytes(s)),
+    u32b(set_position_bytes(s)), u32b(C.Setting.samples(s)), boolb(B.set_saved(s)), u64b(S.nat(List.length(&2, P.PlanRound, rs))), rounds_bytes(rs)])
+
+# A shared chain's parameter bytes: the plan, the configuration, lin_bind_parameters.
+def shared_bytes(+p: P.Planned, +config: H.Bytes, +codes: Codes, +S: LinShape) -> H.Bytes:
+  H.cat([plan_bytes(p), item("configuration", config), item("codes", codes_bytes(codes)), item("the test on the table", lin_shape_bytes(S))])
+
+# A second chain's: the plan and the configuration.
+def second_bytes(+p: P.Planned, +config: H.Bytes) -> H.Bytes:
+  H.cat([plan_bytes(p), item("configuration", config)])
