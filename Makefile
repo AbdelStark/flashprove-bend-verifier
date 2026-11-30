@@ -51,6 +51,7 @@ generated-check:  ## compare the checked-in hash kernel and reduction proofs to 
 	@python3 scripts/prove-reduce/bits.py build/bits.gen && cmp build/bits.gen proofs/bits.bend
 	@python3 scripts/prove-reduce/mul32.py build/mul32.gen && cmp build/mul32.gen proofs/mul32.bend
 	@python3 scripts/prove-reduce/wide.py build/wide.gen && cmp build/wide.gen proofs/wide.bend
+	@python3 scripts/prove-reduce/lower.py build/lower.gen 2>/dev/null && cmp build/lower.gen proofs/lower.bend
 
 .PHONY: lean-baseline benchmark-lean
 

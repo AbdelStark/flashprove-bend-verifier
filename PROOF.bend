@@ -12,6 +12,7 @@ import ./proofs/mul.bend as Mu
 import ./proofs/bits.bend as Bi
 import ./proofs/mul32.bend as M32
 import ./proofs/wide.bend as Wd
+import ./proofs/lower.bend as Lw
 import ./proofs/reduce.bend as Rd
 
 def Laws.carry_exact(a, b):
