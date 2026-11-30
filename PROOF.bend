@@ -9,6 +9,7 @@ import ./proofs/sums.bend as S
 import ./proofs/linear.bend as Li
 import ./proofs/order.bend as O
 import ./proofs/mul.bend as Mu
+import ./proofs/bits.bend as Bi
 import ./proofs/reduce.bend as Rd
 
 def Laws.carry_exact(a, b):
