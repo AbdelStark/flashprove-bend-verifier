@@ -542,10 +542,26 @@ def round_bytes(r: P.PlanRound) -> H.Bytes:
   P.PlanRound{name, _, _, _, _, _, _, wb, count, _, mb, roots, answers, de, dn, dp, ln, dt, rows, _, _, _, _, _, _} = r
   H.cat([strb(name), u64b(count), u32b(wb), u64b(mb), u32b(roots), u32b(answers), u64b(de), u64b(dn), u64b(dp), u32b(ln), u64b(dt), u64b(rows)])
 
-def rounds_bytes(rs: List<&2, P.PlanRound>) -> H.Bytes:
+# Tail-recursive: a chain has up to tens of thousands of rounds.
+def rounds_bytes.go(rs: List<&2, P.PlanRound>, +acc: H.Bytes) -> H.Bytes:
   match rs:
-    case []: []
-    case r <> rest: H.cat([round_bytes(r), rounds_bytes(rest)])
+    case []: List.reverse(&2, U32, acc)
+    case r <> rest: rounds_bytes.go(rest, List.reverse.go(&2, U32, round_bytes(r), acc))
+
+def rounds_bytes(+rs: List<&2, P.PlanRound>) -> H.Bytes:
+  rounds_bytes.go(rs, [])
+
+def hex_digit(+x: U32) -> String:
+  String.take(String.drop("0123456789abcdef", U32.to_nat(x)), 1n)
+
+def hex.go(rev: H.Bytes, +acc: String) -> String:
+  match rev:
+    case []: acc
+    case +x <> rest: hex.go(rest, hex_digit(U32.shrn(x, 4n)) ++ hex_digit(U32.and(x, 15)) ++ acc)
+
+# H.hex, tail-recursive.
+def hex(+xs: H.Bytes) -> String:
+  hex.go(List.reverse(&2, U32, xs), "")
 
 # Binder(label, plan): the version item, then write_plan.
 def plan_bytes(p: P.Planned) -> H.Bytes:
@@ -635,3 +651,113 @@ def link_shape_bytes(S: LinkShape) -> H.Bytes:
 # link_bind's parameters.
 def entry_bytes(+p: P.Planned, +config: H.Bytes, +codes: Codes, +S: LinkShape) -> H.Bytes:
   H.cat([plan_bytes(p), item("configuration", config), item("codes", codes_bytes(codes)), item("the link", link_shape_bytes(S))])
+
+# --- wf.h, wf_frame.h: the ranges on the key file's one-time chain
+
+def wf_parts_bits(ps: List<&2, S.Part>, +k_col: U32) -> List<&2, U32>:
+  match ps:
+    case []: []
+    case S.Part{lp, _} <> rest: U32.add(lp, k_col) <> wf_parts_bits(rest, k_col)
+
+def wf_name(+i: U32) -> String:
+  Bool.pick(String, U32.is_zero(i), "bytes", "weights")
+
+# plan_lookup for each look-up of wf_lookups, named as wf_shape_of_units names them.
+def wf_plan.lookups(ls: List<&2, S.Lookup>, +d: P.Draft, +k_col: U32, +i: U32) -> P.Draft:
+  match ls:
+    case []: d
+    case S.Lookup{dd, mu, live, ps, _} <> rest:
+      wf_plan.lookups(rest, B.plan_lookup(d, "ranges: " ++ wf_name(i), B.LookupSize{0, dd, mu, False{}, live, wf_parts_bits(ps, k_col)}), k_col, U32.add(i, 1))
+
+def wf_lines_lookups(L: S.Lines) -> List<&2, S.Lookup>:
+  S.Lines{_, _, ls, _, _} = L
+  ls
+
+# x.message, the multiplicities and masks.
+def wf_msg(+s: C.Setting, z: S.WfSized, +st: List<&2, IoppStage>) -> OShape:
+  S.WfSized{_, main, mask, _, _, _} = z
+  mk_shape("multiplicities of the ranges' look-ups", is_code(st_first(st)), is_mask(st_first(st)), main, 1, mask, C.Setting.samples(s))
+
+def wf_message(+s: C.Setting, +z: S.WfSized, +st: List<&2, IoppStage>) -> List<&2, Notice>:
+  [mk_notice(wf_msg(s, z, st), 0), fold_mask_notice(st, 0)]
+
+# wf_plan, with plan_member_rows.
+def wf_L(z: S.WfSized) -> S.Lines:
+  S.WfSized{L, _, _, _, _, _} = z
+  L
+
+def wf_pending(z: S.WfSized) -> N.Big:
+  S.WfSized{_, _, _, p, _, _} = z
+  p
+
+def wf_test(z: S.WfSized) -> F.Sizes:
+  S.WfSized{_, _, _, _, t, _} = z
+  t
+
+def wf_plan(+d: P.Draft, +codes: Codes, +zz: S.WfSized, +st: List<&2, IoppStage>, +k_col: U32) -> P.Draft:
+  +L = wf_L(zz)
+  +pending = wf_pending(zz)
+  +test = wf_test(zz)
+  +s = P.Draft.set(d)
+  +n = C.Setting.samples(s)
+  +trees = tree_sizes(codes, wf_message(s, zz, st))
+  +ls = wf_lines_lookups(L)
+  +d1 = B.plan_send(d, "ranges: multiplicities", [mk_sample(cube_bits(codes, wf_msg(s, zz, st)), [g0(test)])], U32.from_nat(List.length(&2, B.TreeSize, trees)), True{})
+  +d2 = B.plan_iopp(wf_plan.lookups(ls, d1, k_col, 0), "ranges", F.sz_stages(test), trees, S.lookups.rows(ls, k_col, big(n)), 0, True{})
+  Bool.pick(P.Draft, C.big_lt([1], pending), B.plan_batt(d2, "ranges: rows on the table", pending, k_col), d2)
+
+# file_key's one-time chain.
+def one_time_chain(+s: C.Setting, +T: B.TableSize, +codes: Codes, +S: LinShape, +x: F.LinSized, +wf: S.WfSized, +st: List<&2, IoppStage>, +k_col: U32) -> P.Planned:
+  F.LinSized{_, _, +own, _, _, _} = x
+  +db = big(B.set_digest_bytes(s))
+  +d = B.plan_chain_start(B.plan_record(B.plan_file_item(new_chain(s, C.ScopeOnce{}), "root", "table", P.MsgRoot{}, db, []), "table", T), "one-time chain", True{})
+  +d1 = B.plan_send(d, "masks of the committer's rows on the table", [mk_sample(cube_bits(codes, ls_input(S)), [g0(own)])], 1, True{})
+  +d2 = wf_plan(d1, codes, wf, st, k_col)
+  P.Draft.finish(B.plan_seal(B.plan_lin_first(d2, "table", lin_size_of(codes, S, x, [1], True{})), "one-time chain"))
+
+# public_bytes(WfPublic) and the key file's other parameters. message_id is WfLines's 1: after the index-mask message.
+def f_bytes(+x: N.Big) -> H.Bytes:
+  u64b(x)
+
+# Tail-recursive: at full size a look-up's part has thousands of runs.
+def runs_bytes.go(rs: List<&2, S.Run>, +acc: H.Bytes) -> H.Bytes:
+  match rs:
+    case []: List.reverse(&2, U32, acc)
+    case S.Run{a, b, c, e} <> rest: runs_bytes.go(rest, List.reverse.go(&2, U32, H.cat([u64b(a), u64b(b), u64b(c), u64b(e)]), acc))
+
+def runs_bytes(+rs: List<&2, S.Run>) -> H.Bytes:
+  runs_bytes.go(rs, [])
+
+def parts_bytes(ps: List<&2, S.Part>) -> H.Bytes:
+  match ps:
+    case []: []
+    case S.Part{lp, +rs} <> rest: H.cat([u32b(lp), vec_bytes(List.length(&2, S.Run, rs), runs_bytes(rs)), parts_bytes(rest)])
+
+def u32s_bytes(xs: List<&2, U32>) -> H.Bytes:
+  match xs:
+    case []: []
+    case x <> rest: H.cat([u32b(x), u32s_bytes(rest)])
+
+def first_bound(+k_col: U32) -> List<&2, U32>:
+  Bool.pick(List<&2, U32>, U32.is_lt(k_col, 9), [], [2, 1, 0, 5, 4, 3, 8, 7, 6])
+
+def lookups_bytes(ls: List<&2, S.Lookup>, +k_col: U32) -> H.Bytes:
+  match ls:
+    case []: []
+    case S.Lookup{+d, mu, live, +ps, digits} <> rest:
+      +w = Bool.pick(List<&2, U32>, U32.is_lt(digits, 2), [1], [1, 256])
+      H.cat([u32b(d), u32b(mu), u32b(live), vec_bytes(List.length(&2, U32, w), u32s_bytes(w)), f_bytes(N.Big.two_to(U32.sub(d, 1))), f_bytes([]),
+        vec_bytes(List.length(&2, S.Part, ps), parts_bytes(ps)), vec_bytes(List.length(&2, U32, first_bound(k_col)), u32s_bytes(first_bound(k_col))),
+        lookups_bytes(rest, k_col)])
+
+def notice_bytes(+o: OShape) -> H.Bytes:
+  H.cat([shape_bytes(o), u32b(0)])
+
+def ranges_bytes(+s: C.Setting, +z: S.WfSized, +st: List<&2, IoppStage>, +k_col: U32) -> H.Bytes:
+  +ls = wf_lines_lookups(wf_L(z))
+  H.cat([vec_bytes(List.length(&2, S.Lookup, ls), lookups_bytes(ls, k_col)), notice_bytes(wf_msg(s, z, st)), u32b(1), stages_bytes(st), boolb(True{})])
+
+# bind_one_time_chain's parameters (key_fixed).
+def one_time_bytes(+p: P.Planned, +config: H.Bytes, +s: C.Setting, +codes: Codes, +S: LinShape, +z: S.WfSized, +st: List<&2, IoppStage>, +k_col: U32) -> H.Bytes:
+  H.cat([plan_bytes(p), item("configuration", config), item("index-mask message", notice_bytes(ls_input(S))), item("ranges", ranges_bytes(s, z, st, k_col)),
+    item("binding tree", H.cat([u32b(0), u32b(B.set_salt_bytes(s))])), item("codes", codes_bytes(codes)), item("the test on the table", lin_shape_bytes(S))])

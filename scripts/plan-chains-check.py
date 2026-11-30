@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare chains' parameter bytes derived in Bend with the bundled files, byte for byte.
 
-Reads lines "<fixture> <chain> <hex>" (or "<fixture> refused <why>") on stdin. On a difference it
+Reads lines "<fixture> <chain> <hex>" on stdin, a chain's bytes in consecutive lines (chain "refused": why sizing failed). On a difference it
 names the first differing round or item."""
 import struct
 import sys
@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ("accepted-proof", "accepted-proof-clipped-gap", "full-size", "full-size-clipped-gap")
 
 
 def parts(blob):
@@ -31,12 +32,20 @@ def parts(blob):
 
 def main():
     bad = seen = 0
+    chains = {}
     for line in sys.stdin.read().split("\n"):
         if not line.strip():
             continue
+        if line.split(" ", 1)[0] not in FIXTURES or line.count(" ") < 2:
+            print(line)
+            bad += 1
+            continue
         fixture, chain, data = line.split(" ", 2)
+        chains.setdefault((fixture, chain), []).append(data)
+    for (fixture, chain), pieces in chains.items():
+        data = "".join(pieces)
         if chain == "refused":
-            print(f"{fixture}: refused: {data}")
+            print(f"{fixture}: refused: {bytes.fromhex(data).decode()}")
             bad += 1
             continue
         seen += 1

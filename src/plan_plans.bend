@@ -822,12 +822,16 @@ def judged.round(+s: C.Setting, +unit: N.Real, +i: Nat, +r: PlanRound) -> Maybe<
     Bool.pick(Maybe<&2, Verdict>, String.is_empty(fault), None{}, Some{Verdict{CauseWord{}, at(i, r) ++ fault}}),
     Some{Verdict{CauseAbove{}, at(i, r) ++ "the error is above the target, work counted"}})
 
-def judged.rounds(rs: List<&2, PlanRound>, +s: C.Setting, +unit: N.Real, +i: Nat) -> Maybe<&2, Verdict>:
+# Tail-recursive, keeping the first fault found: a full-size chain has tens of thousands of rounds.
+def judged.rounds.go(rs: List<&2, PlanRound>, +s: C.Setting, +unit: N.Real, +i: Nat, +found: Maybe<&2, Verdict>) -> Maybe<&2, Verdict>:
   match rs:
     case []:
-      None{}
+      found
     case +r <> rest:
-      first_of(judged.round(s, unit, i, r), judged.rounds(rest, s, unit, 1n+i))
+      judged.rounds.go(rest, s, unit, 1n+i, first_of(found, judged.round(s, unit, i, r)))
+
+def judged.rounds(+rs: List<&2, PlanRound>, +s: C.Setting, +unit: N.Real, +i: Nat) -> Maybe<&2, Verdict>:
+  judged.rounds.go(rs, s, unit, i, None{})
 
 def code_key(c: PricedCode) -> List<&2, N.Big>:
   PricedCode{l, e, r} = c
@@ -873,10 +877,11 @@ def clashes(f: Maybe<&2, Choice>, +c: Choice) -> Bool:
     case None{}: False{}
     case Some{x}: Bool.not(same_choice(x, c))
 
-def judged.distances(rs: List<&2, PlanRound>, +i: Nat, +cs: List<&2, Choice>) -> Maybe<&2, Verdict>:
+# Tail-recursive like judged.rounds: the first clash is kept.
+def judged.distances.go(rs: List<&2, PlanRound>, +i: Nat, +cs: List<&2, Choice>, +out: Maybe<&2, Verdict>) -> Maybe<&2, Verdict>:
   match rs:
     case []:
-      None{}
+      out
     case +r <> rest:
       +g = PlanRound.group(r)
       +said = PricedGroup.said(g)
@@ -884,9 +889,12 @@ def judged.distances(rs: List<&2, PlanRound>, +i: Nat, +cs: List<&2, Choice>) ->
       +found = chosen.find(cs, group_key(g))
       +fresh = said && Maybe.is_none(&2, Choice, found)
       +clash = said && clashes(found, c)
-      Bool.pick(Maybe<&2, Verdict>, clash,
-        Some{Verdict{CauseTwo{}, at(i, r) ++ "priced at another distance than an earlier round on the same two codes"}},
-        judged.distances(rest, 1n+i, Bool.pick(List<&2, Choice>, fresh, c <> cs, cs)))
+      +here = Bool.pick(Maybe<&2, Verdict>, clash,
+        Some{Verdict{CauseTwo{}, at(i, r) ++ "priced at another distance than an earlier round on the same two codes"}}, None{})
+      judged.distances.go(rest, 1n+i, Bool.pick(List<&2, Choice>, fresh, c <> cs, cs), first_of(out, here))
+
+def judged.distances(+rs: List<&2, PlanRound>, +i: Nat, +cs: List<&2, Choice>) -> Maybe<&2, Verdict>:
+  judged.distances.go(rs, i, cs, None{})
 
 def judged.first(f: Maybe<&2, Verdict>, +rs: List<&2, PlanRound>) -> Verdict:
   match f:
