@@ -10,6 +10,8 @@ import ./proofs/linear.bend as Li
 import ./proofs/order.bend as O
 import ./proofs/mul.bend as Mu
 import ./proofs/bits.bend as Bi
+import ./proofs/mul32.bend as M32
+import ./proofs/wide.bend as Wd
 import ./proofs/reduce.bend as Rd
 
 def Laws.carry_exact(a, b):
@@ -35,3 +37,21 @@ def Laws.reduce_congruent_at_radix(x3, x2, x1, x0):
 
 def Laws.half_radix():
   R.half_radix()
+
+def Laws.wide_exact(a1, a0, b1, b0, h, r16, hh, e16, q, r32, hq, e32, eq):
+  Wd.wide_value(a1, a0, b1, b0, h, r16, hh, e16, q, r32, hq, e32, eq)
+
+def Laws.mul_canonical(a1, a0, b1, b0, h, r16, hh, e16, q, r32, hq, e32, eq):
+  Wd.mul_canonical(a1, a0, b1, b0, h, r16, hh, e16, q, r32, hq, e32, eq)
+
+def Laws.mul_congruent(a1, a0, b1, b0, h, r16, hh, e16, q, r32, hq, e32, eq):
+  Wd.mul_congruent(a1, a0, b1, b0, h, r16, hh, e16, q, r32, hq, e32, eq)
+
+def Laws.wide_exact_at_radix(a1, a0, b1, b0):
+  Laws.wide_exact(a1, a0, b1, b0, Nat.mul(256n, 256n), Nat.double(Nat.double(Li.pred(Laws.pow2(14n)))), Equal.trans(Nat, Nat.add(4n, Nat.double(Nat.double(Li.pred(Laws.pow2(14n))))), Laws.pow2(16n), Nat.mul(256n, 256n), Rd.four_gen(14n, Li.pred(Laws.pow2(14n)), Rd.pos(14n)), Equal.sym(Nat, Nat.mul(256n, 256n), Laws.pow2(16n), R.half_radix())), Equal.sym(Nat, Nat.mul(256n, 256n), Laws.pow2(16n), R.half_radix()), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.double(Nat.double(Li.pred(Laws.pow2(30n)))), Rd.four(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix())), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix()), {==})
+
+def Laws.mul_canonical_at_radix(a1, a0, b1, b0):
+  Laws.mul_canonical(a1, a0, b1, b0, Nat.mul(256n, 256n), Nat.double(Nat.double(Li.pred(Laws.pow2(14n)))), Equal.trans(Nat, Nat.add(4n, Nat.double(Nat.double(Li.pred(Laws.pow2(14n))))), Laws.pow2(16n), Nat.mul(256n, 256n), Rd.four_gen(14n, Li.pred(Laws.pow2(14n)), Rd.pos(14n)), Equal.sym(Nat, Nat.mul(256n, 256n), Laws.pow2(16n), R.half_radix())), Equal.sym(Nat, Nat.mul(256n, 256n), Laws.pow2(16n), R.half_radix()), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.double(Nat.double(Li.pred(Laws.pow2(30n)))), Rd.four(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix())), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix()), {==})
+
+def Laws.mul_congruent_at_radix(a1, a0, b1, b0):
+  Laws.mul_congruent(a1, a0, b1, b0, Nat.mul(256n, 256n), Nat.double(Nat.double(Li.pred(Laws.pow2(14n)))), Equal.trans(Nat, Nat.add(4n, Nat.double(Nat.double(Li.pred(Laws.pow2(14n))))), Laws.pow2(16n), Nat.mul(256n, 256n), Rd.four_gen(14n, Li.pred(Laws.pow2(14n)), Rd.pos(14n)), Equal.sym(Nat, Nat.mul(256n, 256n), Laws.pow2(16n), R.half_radix())), Equal.sym(Nat, Nat.mul(256n, 256n), Laws.pow2(16n), R.half_radix()), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.double(Nat.double(Li.pred(Laws.pow2(30n)))), Rd.four(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix())), Equal.sym(Nat, Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Laws.pow2(32n), R.radix()), {==})

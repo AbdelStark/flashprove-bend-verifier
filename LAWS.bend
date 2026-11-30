@@ -90,3 +90,99 @@ law reduce_congruent_at_radix:
 # proven for an abstract half radix; this law fixes it: 2^8 * 2^8 = 2^16.
 law half_radix:
   {Nat.mul(256n, 256n) == pow2(16n) : Nat}
+
+# The field product, as Gl.mul computes it: the four words of the 128-bit product Gl.wide_at, then
+# the reduction. Gl.mul is Gl.reduce_wide(Gl.wide(...)); Gl.wide calls Gl.wide_at and Gl.reduce
+# calls Gl.reduce_at, each with the literal radices, so mul_spec at those radices is Gl.mul by
+# reading three one-line definitions.
+def spec_reduce(+q: Nat, w: Gl.W) -> Gl.Gl:
+  match w:
+    case Gl.W{x3, x2, x1, x0}:
+      Gl.Gl.reduce_at(q, x3, x2, x1, x0)
+
+def mul_spec(+h: Nat, +q: Nat, a1: U32, a0: U32, b1: U32, b0: U32) -> Gl.Gl:
+  spec_reduce(q, Gl.Gl.wide_at(h, q, a1, a0, b1, b0))
+
+# The input of that reduction: the wide product's four words, read at radix q.
+def spec_input(+q: Nat, w: Gl.W) -> Nat:
+  match w:
+    case Gl.W{x3, x2, x1, x0}:
+      input(q, x3, x2, x1, x0)
+
+def wide_input(+h: Nat, +q: Nat, a1: U32, a0: U32, b1: U32, b0: U32) -> Nat:
+  spec_input(q, Gl.Gl.wide_at(h, q, a1, a0, b1, b0))
+
+# Product law 1. The 128-bit product is exact: its four words, read at radix q, are the product.
+law wide_exact:
+  for +a1: U32
+  for +a0: U32
+  for +b1: U32
+  for +b0: U32
+  for +h: Nat
+  for +r16: Nat
+  for +hh: {Nat.add(4n, r16) == h : Nat}
+  for +e16: {pow2(16n) == h : Nat}
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +eq: {Nat.mul(h, h) == q : Nat}
+  {wide_input(h, q, a1, a0, b1, b0) == Nat.mul(Nat.add(U32.to_nat(a0), Nat.mul(q, U32.to_nat(a1))), Nat.add(U32.to_nat(b0), Nat.mul(q, U32.to_nat(b1)))) : Nat}
+
+# Product law 2. The field product is canonical: below p, stated as value + q <= q^2.
+law mul_canonical:
+  for +a1: U32
+  for +a0: U32
+  for +b1: U32
+  for +b0: U32
+  for +h: Nat
+  for +r16: Nat
+  for +hh: {Nat.add(4n, r16) == h : Nat}
+  for +e16: {pow2(16n) == h : Nat}
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +eq: {Nat.mul(h, h) == q : Nat}
+  {Nat.is_le(Nat.add(value(q, mul_spec(h, q, a1, a0, b1, b0)), q), Nat.mul(q, q)) == True{} : Bool}
+
+# Product law 3. The field product is the wide product modulo p.
+law mul_congruent:
+  for +a1: U32
+  for +a0: U32
+  for +b1: U32
+  for +b0: U32
+  for +h: Nat
+  for +r16: Nat
+  for +hh: {Nat.add(4n, r16) == h : Nat}
+  for +e16: {pow2(16n) == h : Nat}
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +eq: {Nat.mul(h, h) == q : Nat}
+  exs k: Nat
+  {Nat.add(wide_input(h, q, a1, a0, b1, b0), Nat.mul(q, k)) == Nat.add(value(q, mul_spec(h, q, a1, a0, b1, b0)), Nat.add(Nat.mul(q, Nat.mul(q, k)), k)) : Nat}
+
+# The three product laws at the radices Gl.mul passes: h = 256 * 256 and q = h * h.
+law wide_exact_at_radix:
+  for +a1: U32
+  for +a0: U32
+  for +b1: U32
+  for +b0: U32
+  {wide_input(Nat.mul(256n, 256n), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), a1, a0, b1, b0) == Nat.mul(Nat.add(U32.to_nat(a0), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), U32.to_nat(a1))), Nat.add(U32.to_nat(b0), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), U32.to_nat(b1)))) : Nat}
+
+law mul_canonical_at_radix:
+  for +a1: U32
+  for +a0: U32
+  for +b1: U32
+  for +b0: U32
+  {Nat.is_le(Nat.add(value(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), mul_spec(Nat.mul(256n, 256n), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), a1, a0, b1, b0)), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n))), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)))) == True{} : Bool}
+
+law mul_congruent_at_radix:
+  for +a1: U32
+  for +a0: U32
+  for +b1: U32
+  for +b0: U32
+  exs k: Nat
+  {Nat.add(wide_input(Nat.mul(256n, 256n), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), a1, a0, b1, b0), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), k)) == Nat.add(value(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), mul_spec(Nat.mul(256n, 256n), Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), a1, a0, b1, b0)), Nat.add(Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), Nat.mul(Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n)), k)), k)) : Nat}
