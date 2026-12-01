@@ -32,10 +32,10 @@ The times below are for one fresh process, from launch to exit: reading the file
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Apple M4 Max | 1 | 17.64 s | 1.00× | 57.86 s | 3.28× |
 | Apple M4 Max | 16 | **9.90 s** | 1.78× | 58.26 s | **5.89×** |
-| Intel Xeon Platinum 8480CL | 1 | 38.77 s | 1.00× | 93.09 s | 2.40× |
-| Intel Xeon Platinum 8480CL | 8 | **20.84 s** | 1.86× | 92.94 s | **4.46×** |
+| Intel Xeon Platinum 8480CL | 1 | 34.46 s | 1.00× | 94.64 s | 2.75× |
+| Intel Xeon Platinum 8480CL | 16 | **16.08 s** | 2.14× | 92.85 s | **5.78×** |
 
-Each figure is the median of three alternating Bend/Lean pairs, after one warmup per program, with the proof already in the file cache. Both rows for a CPU use the same binary. A separate screen chose each CPU's worker count. On the M4, 12 and 16 workers tie (5.89× in both pairings). The M4 rows measure `05b2268` and the Xeon rows `d42bb69`, which have the same Bend source. [M4 samples and conformance](docs/research/rerun-2026-11-26.md) · [Xeon samples and conformance](docs/research/xeon-rerun-2026-11-27.md) · [Measurement protocol](docs/spec/performance.md)
+Each figure is the median of three alternating Bend/Lean pairs, after one warmup per program, with the proof already in the file cache. Both rows for a CPU use the same binary. A separate screen chose each CPU's worker count. On the M4, 12 and 16 workers tie (5.89× in both pairings). The M4 rows measure `05b2268` and the Xeon rows the later `43441ee`, which is about 11% faster with one worker on that host. [M4 samples and conformance](docs/research/rerun-2026-11-26.md) · [Xeon samples and conformance](docs/research/xeon-rerun-2026-12-01.md) · [Measurement protocol](docs/spec/performance.md)
 
 ### Against the C++ verifier
 
@@ -46,7 +46,7 @@ FlashProve's reference verifier, `cp_verify`, is written in C++ and is faster wi
 | accepted-proof (small) | 1.87 s | 0.64 s | 2.92× slower | 0.18 GiB | 0.19 GiB |
 | full-size | 18.03 s | 8.06 s | 2.24× slower | 1.89 GiB | 3.93 GiB |
 
-With 16 workers Bend overtakes it: on the full-size proof, a later build took 7.29 s against 8.03 s for `cp_verify -j 1` on the same M4 Max, and 15.89 s against 18.73 s on a 16-core Xeon. That meets [REQ-PERF-4](docs/spec/performance.md). [Samples](docs/research/rerun-2026-11-26.md#bend-and-c-one-worker-each) · [16-worker pairings](docs/research/perf4-2026-11-28.md)
+With 16 workers Bend overtakes it: on the full-size proof, a later build took 7.29 s against 8.03 s for `cp_verify -j 1` on the same M4 Max, and on a 16-core Xeon the current build takes 16.24 s against 21.01 s for C++ pinned to one core. That meets [REQ-PERF-4](docs/spec/performance.md). [Samples](docs/research/rerun-2026-11-26.md#bend-and-c-one-worker-each) · [16-worker pairings](docs/research/perf4-2026-11-28.md) · [Xeon rerun](docs/research/xeon-rerun-2026-12-01.md#bend-with-16-workers-and-c-on-the-same-16-cores)
 
 ## Quick start
 
