@@ -15,7 +15,7 @@ import ./segment_forest.bend as Forest
 import ./segment_tables.bend as S
 import ./weight_merge.bend as Merge
 import ./weight_types.bend as Weights
-import ./weight_catalog.bend as Layout
+import ./weight_layout.bend as Layout
 import ./plan_types.bend as P
 import ./lin_own.bend as Own
 import ./fold.bend as F

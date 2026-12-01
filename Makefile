@@ -131,7 +131,7 @@ plan-account-diff: build/plan-account-reference build/plan-account-random  ## co
 	@build/plan-account-random 10000 > build/plan-account-random.txt
 	@diff build/plan-account-reference.txt build/plan-account-random.txt && echo "plan-account-diff: the accounting agrees on 10000 plans, whole and by part"
 
-build/plan-shapes-random: tests/plan_shapes_random.bend tests/plan_frames_random.bend src/plan_shapes.bend src/plan_frames.bend src/layout.bend src/weight_catalog.bend src/weight_types.bend src/policy_frame.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend toolchain.lock | bootstrap
+build/plan-shapes-random: tests/plan_shapes_random.bend tests/plan_frames_random.bend src/plan_shapes.bend src/plan_frames.bend src/layout.bend src/weight_layout.bend src/weight_types.bend src/policy_frame.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend toolchain.lock | bootstrap
 	@.toolchain/bend/bin/bend tests/plan_shapes_random.bend -o $@
 
 plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from the public files with cp_verify's own on the bundled files and 4 perturbations
