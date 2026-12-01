@@ -24,7 +24,7 @@ A pull request that changes verification behavior should name the requirement it
 
 ## Before you open a pull request
 
-Run `make ci` and `make docs-check`. GitHub Actions runs both, plus a seeded `make fuzz` on the two small fixtures. Its whole-proof calls use only the small fixtures, so:
+Run `make ci` and `make docs-check`; `make smoke` is the quick check while you work. GitHub Actions runs `make ci` as six parallel groups (`ci-core`, `ci-tests`, `ci-standalone`, `ci-stages`, `ci-planner`, `ci-chains`), plus a seeded `make fuzz` on the two small fixtures. Its whole-proof calls use only the small fixtures, so:
 
 - for a change on the verification path, run `make fuzz` locally too;
 - for end-to-end coverage of all four published proofs, run `make standalone-full`.
