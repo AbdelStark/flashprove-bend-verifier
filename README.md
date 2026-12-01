@@ -7,7 +7,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/AbdelStark/flashprove-bend-verifier/verify.yml?branch=main&style=for-the-badge&label=conformance)](https://github.com/AbdelStark/flashprove-bend-verifier/actions/workflows/verify.yml)
 [![Bend](https://img.shields.io/badge/Bend-2.0.40-7c3aed?style=for-the-badge)](toolchain.lock)
 [![FlashProve](https://img.shields.io/badge/FlashProve-0.16.0--rc.26-0ea5e9?style=for-the-badge)](https://github.com/anthropics/FlashProve/tree/9e2bdd8ff5bf9c62f18263d7dac189b0400b260c)
-[![vs Lean](https://img.shields.io/badge/vs%20Lean-5.89%C3%97%20faster-22c55e?style=for-the-badge)](#full-size-proof-17-mib-1001-tokens)
+[![vs Lean](https://img.shields.io/badge/vs%20Lean-7.75%C3%97%20faster-22c55e?style=for-the-badge)](#full-size-proof-17-mib-1001-tokens)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=for-the-badge)](LICENSE)
 
 </div>
@@ -16,7 +16,7 @@
 
 A [FlashProve](https://github.com/anthropics/FlashProve/tree/9e2bdd8ff5bf9c62f18263d7dac189b0400b260c) proof says: *given this prompt, every covered token is the committed integer model's first choice.* This repository checks that claim in [Bend 2](https://github.com/bendlang/bend). You give it a model commitment, the tokens and the proof. It answers `YES` or refuses.
 
-- **Written in a proof language.** Bend 2 is dependently typed: a type can state a fact about a value, and the checker refuses code that does not meet it. All 151 modules pass that checker, and Bend's independent kernel has rechecked the whole standalone verifier. Most of those types pin down shapes, not full correctness. The first arithmetic laws are proven, though: the verifier's 32-bit carry and borrow helpers compute exactly `a + b` and `a − b`, the field product and reduction return the canonical residue modulo the Goldilocks prime, and the extension product computes the schoolbook product in F_p[X]/(X³ − 2) (`LAWS.bend`, checked on every commit). Canonical decoding is proven too: the decoders' canonical check, and reading bytes into words and back. No proof yet links Bend's acceptance to FlashProve's proven Lean verifier. [What is and isn't proven](docs/spec/assurance.md#what-has-been-formally-checked)
+- **Written in a proof language.** Bend 2 is dependently typed: a type can state a fact about a value, and the checker refuses code that does not meet it. All 164 modules pass that checker, and Bend's independent kernel has rechecked the whole standalone verifier. Most of those types pin down shapes, not full correctness. The first arithmetic laws are proven, though: the verifier's 32-bit carry and borrow helpers compute exactly `a + b` and `a − b`, the field product and reduction return the canonical residue modulo the Goldilocks prime, and the extension product computes the schoolbook product in F_p[X]/(X³ − 2) (`LAWS.bend`, checked on every commit). Canonical decoding is proven too: the decoders' canonical check, and reading bytes into words and back. No proof yet links Bend's acceptance to FlashProve's proven Lean verifier. [What is and isn't proven](docs/spec/assurance.md#what-has-been-formally-checked)
 - **No weights.** The verifier sees only the commitment, the tokens and the proof bytes.
 - **Standalone.** Bend checks the key, the selected leaf and the request itself. Nothing else runs at verification time.
 - **Parallel.** One executable runs on one worker or many, and prints the same answer either way.
@@ -30,23 +30,23 @@ The times below are for one fresh process, from launch to exit: reading the file
 
 | CPU | Bend workers | Bend | Speedup vs. 1 worker | Lean OnBytes | Bend vs. Lean |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Apple M4 Max | 1 | 17.64 s | 1.00× | 57.86 s | 3.28× |
-| Apple M4 Max | 16 | **9.90 s** | 1.78× | 58.26 s | **5.89×** |
+| Apple M4 Max | 1 | 18.24 s | 1.00× | 63.71 s | 3.49× |
+| Apple M4 Max | 16 | **8.20 s** | 2.22× | 63.59 s | **7.75×** |
 | Intel Xeon Platinum 8480CL | 1 | 34.46 s | 1.00× | 94.64 s | 2.75× |
 | Intel Xeon Platinum 8480CL | 16 | **16.08 s** | 2.14× | 92.85 s | **5.78×** |
 
-Each figure is the median of three alternating Bend/Lean pairs, after one warmup per program, with the proof already in the file cache. Both rows for a CPU use the same binary. A separate screen chose each CPU's worker count. On the M4, 12 and 16 workers tie (5.89× in both pairings). The M4 rows measure `05b2268` and the Xeon rows the later `43441ee`, which is about 11% faster with one worker on that host. [M4 samples and conformance](docs/research/rerun-2026-11-26.md) · [Xeon samples and conformance](docs/research/xeon-rerun-2026-12-01.md) · [Measurement protocol](docs/spec/performance.md)
+Each figure is the median of three alternating Bend/Lean pairs, after one warmup per program, with the proof already in the file cache. Both rows for a CPU use the same binary. Every row runs the same Bend source, which is the code on main today (digest `7eb80fa0`). The worker screen found no gain beyond 8 workers on either CPU. [M4 samples](docs/research/rerun-m4-2026-12-01.md) · [Xeon samples and conformance](docs/research/xeon-rerun-2026-12-01.md) · [Measurement protocol](docs/spec/performance.md)
 
 ### Against the C++ verifier
 
-FlashProve's reference verifier, `cp_verify`, is written in C++ and is faster with one thread each. Both ran with one thread on the same Apple M4 Max, in alternating pairs:
+FlashProve's reference verifier, `cp_verify`, is written in C++ and is faster with one thread each. Both ran with one worker on the same Apple M4 Max, in alternating pairs:
 
 | Proof | Bend | C++ `cp_verify` | Bend vs. C++ | Bend peak RSS | C++ peak RSS |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| accepted-proof (small) | 1.87 s | 0.64 s | 2.92× slower | 0.18 GiB | 0.19 GiB |
-| full-size | 18.03 s | 8.06 s | 2.24× slower | 1.89 GiB | 3.93 GiB |
+| accepted-proof (small) | 1.88 s | 0.68 s | 2.75× slower | 0.18 GiB | 0.20 GiB |
+| full-size | 18.23 s | 8.54 s | 2.13× slower | 1.88 GiB | 3.89 GiB |
 
-With 16 workers Bend overtakes it: on the full-size proof, a later build took 7.29 s against 8.03 s for `cp_verify -j 1` on the same M4 Max, and on a 16-core Xeon the current build takes 16.24 s against 21.01 s for C++ pinned to one core. That meets [REQ-PERF-4](docs/spec/performance.md). [Samples](docs/research/rerun-2026-11-26.md#bend-and-c-one-worker-each) · [16-worker pairings](docs/research/perf4-2026-11-28.md) · [Xeon rerun](docs/research/xeon-rerun-2026-12-01.md#bend-with-16-workers-and-c-on-the-same-16-cores)
+With 16 workers Bend overtakes it on the full-size proof: 8.13 s against 8.52 s for `cp_verify -j 1` on the M4 Max, and 16.24 s against 21.01 s for C++ pinned to one core of a 16-core Xeon. That meets [REQ-PERF-4](docs/spec/performance.md). On the small proof, starting the workers costs more than they save. [M4 pairings](docs/research/rerun-m4-2026-12-01.md#bend-and-c-cp_verify--j-1) · [Xeon pairings](docs/research/xeon-rerun-2026-12-01.md#bend-with-16-workers-and-c-on-the-same-16-cores)
 
 ## Quick start
 
@@ -97,7 +97,7 @@ The whole pipeline is ordinary Bend. Bend compiles it to C, and Clang compiles t
 
 | Path | Contents |
 | --- | --- |
-| [`src/`](src) | The verifier: 151 Bend modules and the C entry point. Start at [`standalone.bend`](src/standalone.bend). |
+| [`src/`](src) | The verifier: 164 Bend modules and the C entry point. Start at [`standalone.bend`](src/standalone.bend). |
 | [`tests/`](tests) | Known-answer tests, run on Bend's JS and native backends. |
 | [`scripts/`](scripts) | Build, conformance, fuzzing and benchmark drivers. `scripts/probes/` exposes single stages for comparison. |
 | [`profiles/`](profiles) | The four configuration-bound public plans, generated from the pinned upstream source. |
@@ -109,7 +109,7 @@ The whole pipeline is ordinary Bend. Bend compiles it to C, and Clang compiles t
 - ✅ Bend and Lean OnBytes agree on all four published fixtures.
 - ✅ A fresh proof from the H100 prover passed both Bend and C++ under a new commitment. [Record](docs/research/fresh-proof.md)
 - ✅ Bend's independent kernel checked the standalone definitions of the measured revision against their declared types. [Details](docs/spec/assurance.md#what-has-been-formally-checked)
-- ✅ On the measured revision, all four published proofs pass, Bend and C++ both reject all 122 altered sets and 256 fuzzed proofs (and 40,000 more in a separate campaign over all four proofs), and 1 and 16 workers agree on 91 of 91 comparisons. [Rerun](docs/research/rerun-2026-11-26.md#conformance)
+- ✅ On the measured revision, all four published proofs pass, Bend and C++ both reject all 122 altered sets and 256 fuzzed proofs (and 40,000 more in a separate campaign over all four proofs), and 1 and 16 workers agree on 91 of 91 comparisons. [Rerun](docs/research/xeon-rerun-2026-12-01.md#conformance)
 - ✅ Every commit runs conformance tests and seeded fuzzing. Bend must never accept a mutated proof that C++ refuses.
 - ⏳ **Open:** a proof that Bend acceptance implies Lean acceptance for *every* supported input.
 
