@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import re
 import runpy
+import struct
 import subprocess
 import sys
 import tempfile
@@ -44,7 +45,25 @@ def oracle(folder, datasets, example, name, copy):
     return root.groups(), output
 
 
-def mutate(tmp, cmd, proof, y, transcript):
+def binding_slot_offset(first_params: Path, transcript: str) -> int:
+    """Compute the exact byte offset of the 64-bit binding slot right after the first chain."""
+    blob = first_params.read_bytes()
+    off = 8 + 20 + 8 + 8 + 64
+    count, = struct.unpack_from("<Q", blob, off - 8)
+    total = 12 + 32  # CPPFH821 header (8) + copy index (4) + first-chain random bytes (32)
+    for _ in range(count):
+        n, = struct.unpack_from("<Q", blob, off)
+        name = blob[off + 8:off + 8 + n].decode("ascii")
+        _, work, size = struct.unpack_from("<3Q", blob, off + 8 + n)
+        off += 8 + n + 88
+        if name != "RECORD":
+            total += size + (8 if work else 0)
+    first_chain = transcript.split("slot ", 1)[0]
+    opens = [(int(a), int(b)) for a, b in re.findall(r"bytes (\d+) to (\d+)", first_chain)]
+    return total + sum(b - a for a, b in opens)
+
+
+def mutate(tmp, cmd, proof, y, transcript, first_params, expected_slot):
     data = proof.read_bytes()
     replacement = tmp / "altered.proof"
     altered = list(cmd)
@@ -57,6 +76,13 @@ def mutate(tmp, cmd, proof, y, transcript):
     for offset in (opened[0],len(data)-1):
         replacement.write_bytes(data[:offset] + bytes([data[offset] ^ 1]) + data[offset+1:])
         run(altered, 1, "NO: opening")
+    # Set bit 48 of the 64-bit binding slot (hi |= 65536). Native Bend Nat is 48-bit, so
+    # without the hi < 65536 guard in request_stage.bend this wraps back to the honest slot.
+    slot_at = binding_slot_offset(first_params, transcript)
+    if struct.unpack_from("<Q", data, slot_at)[0] != int(expected_slot):
+        raise RuntimeError(f"binding slot offset mismatch at {slot_at}")
+    replacement.write_bytes(data[:slot_at + 6] + bytes([data[slot_at + 6] ^ 1]) + data[slot_at + 7:])
+    run(altered, 1, "NO: request-binding-slot")
     # The output token has one occurrence in the small real proof as a field
     # element. Change an otherwise canonical upper extension coordinate.
     token = y.read_bytes() + bytes(20)
@@ -73,7 +99,7 @@ def mutate(tmp, cmd, proof, y, transcript):
     altered = list(cmd)
     altered[4] = wrong_y
     run(altered, 1, "NO: reply-differs")
-    print("Rejected altered LOC, BASE, REPLY, a noncanonical element, caller y and trailing data.")
+    print("Rejected altered LOC, BASE, binding slot >= 2^48, REPLY, a noncanonical element, caller y and trailing data.")
 
 
 def main():
@@ -127,7 +153,7 @@ def main():
                 raise ValueError(f"{name}: transcript disagrees with the pinned Python walker")
             print(f"{name}: {len(known)} forest and {len(attention)} attention projections, {len(batches)} placed G/A/H batch equations, reached EOF, slot {slot}, binding root {root}",flush=True)
             if name == "accepted-proof":
-                mutate(tmp,cmd,proof,y,walk)
+                mutate(tmp,cmd,proof,y,walk,plans / name / "proof.first.parameters",expected[0])
 
 
 if __name__ == "__main__":

@@ -17,6 +17,11 @@ test -x "$bundle/verify-bend"
 test -s "$bundle/verify-bend.digest"
 test -d "$bundle/plans"
 test -d "$bundle/tables"
+# Pre-warm partial-clone promisor blobs on the host so git archive works on the :ro bind mount.
+pin=$(awk -F= '$1 == "FLASHPROVE_COMMIT" { print $2; exit }' "$root/upstream.lock")
+git -C "$ref" archive "${pin:?missing FLASHPROVE_COMMIT in upstream.lock}" \
+  VERSION LICENSE NOTICE verifier prover blocks tools \
+  examples/accepted-proof/config examples/accepted-proof/ID.txt >/dev/null
 job=$(mktemp -d "${SLURM_TMPDIR:-/tmp}/fp-gpu.XXXXXXXX")
 trap 'rm -rf -- "${job:?}"' EXIT
 export APPTAINER_CACHEDIR="$job/cache" APPTAINER_TMPDIR="$job"

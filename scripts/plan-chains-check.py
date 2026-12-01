@@ -3,6 +3,7 @@
 
 Reads lines "<fixture> <chain> <hex>" on stdin, a chain's bytes in consecutive lines (chain "refused": why sizing failed). On a difference it
 names the first differing round or item."""
+import argparse
 import re
 import struct
 import sys
@@ -66,6 +67,11 @@ def against(reference):
     if ("?", "output") in mine:
         sys.exit(f"plan-chains-diff: stray output: {mine[('?', 'output')]}")
     labels = sorted({l for l, _ in theirs})
+    if not labels:
+        sys.exit("plan-chains-diff: empty reference")
+    extra_labels = sorted({l for l, _ in mine} - set(labels))
+    if extra_labels:
+        sys.exit(f"plan-chains-diff: unexpected labels in Bend output: {extra_labels}")
     bad = same = refused = 0
     for label in labels:
         if (label, "refused") in theirs:
@@ -78,20 +84,24 @@ def against(reference):
             print(f"{label}: Bend refuses, the reference derives the chains")
             bad += 1
             continue
-        for (l, chain), data in mine.items():
-            if l != label or chain == "accounting":
-                continue
-            if data != theirs.get((label, chain)):
+        expected_chains = sorted(chain for (l, chain) in theirs if l == label and chain != "proof.first")
+        actual_chains = sorted(chain for (l, chain) in mine if l == label and chain != "accounting")
+        if not expected_chains or actual_chains != expected_chains:
+            print(f"{label}: chain set differs: Bend {actual_chains} vs expected {expected_chains}")
+            bad += 1
+            continue
+        for chain in expected_chains:
+            if mine[(label, chain)] != theirs[(label, chain)]:
                 print(f"{label} {chain}: differs from the reference")
                 bad += 1
             else:
                 same += 1
-    if bad:
+    if bad or same + refused == 0:
         sys.exit(1)
     print(f"plan-chains-diff: {len(labels)} changed configurations: {same} chains equal the reference's, {refused} refused under the same name")
 
 
-def main():
+def main(expect_chains=None, expect_accounting=None):
     bad = seen = accounted = 0
     chains = {}
     for line in sys.stdin.read().split("\n"):
@@ -110,7 +120,7 @@ def main():
             mine = [l for l in mine if l]
             stages = {l.split()[1] if l.startswith("bound ") else l.split()[0] for l in mine}
             theirs = [l for l in catalog(fixture) if l.split()[0] in stages or l.split()[1] in stages]
-            if sorted(mine) != sorted(theirs):
+            if not mine or sorted(mine) != sorted(theirs):
                 print(f"{fixture}: accounting differs:\n  derived {mine}\n  catalog {theirs}")
                 bad += 1
             accounted += 1
@@ -133,12 +143,27 @@ def main():
                 break
         else:
             print(f"{fixture} {chain}: {len(a)} parts derived, {len(b)} bundled")
+    if seen == 0 or accounted == 0:
+        print(f"plan-chains-check: incomplete input: seen={seen} chains, accounted={accounted}")
+        bad += 1
+    if expect_chains is not None and seen != expect_chains:
+        print(f"plan-chains-check: expected {expect_chains} chains, saw {seen}")
+        bad += 1
+    if expect_accounting is not None and accounted != expect_accounting:
+        print(f"plan-chains-check: expected {expect_accounting} accounting entries, saw {accounted}")
+        bad += 1
     if bad:
         sys.exit(1)
     print(f"plan-chains-check: {seen} chains equal the bundled files byte for byte; the derived files' accounting equals the exported bounds for {accounted} configurations")
 
 
-if len(sys.argv) == 3 and sys.argv[1] == "--against":
-    against(sys.argv[2])
-else:
-    main()
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--against", help="compare against a cp_verify reference file")
+    ap.add_argument("--expect-chains", type=int, help="require this exact count of compared chains")
+    ap.add_argument("--expect-accounting", type=int, help="require this exact count of accounting entries")
+    args = ap.parse_args()
+    if args.against:
+        against(args.against)
+    else:
+        main(args.expect_chains, args.expect_accounting)

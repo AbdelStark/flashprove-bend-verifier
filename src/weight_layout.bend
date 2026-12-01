@@ -174,16 +174,24 @@ def rows_refused(x: G.Layout) -> Bool:
   match x:
     case G.Layout{_, m0, us}: too_many(us, False{}, 0n) || Nat.is_gt(m0, most_rows())
 
-def refusal(+nl: Nat, +d: Nat, +dh: Nat, +h: Nat, +g: Nat, +f: Nat, +fe: Nat, +ne: Nat, +v: Nat, +dd: Nat, +w: Nat) -> String:
+def pre_refusal(+nl: Nat, +d: Nat, +dh: Nat, +h: Nat, +g: Nat, +f: Nat, +fe: Nat, +ne: Nat, +v: Nat, +dd: Nat, +w: Nat) -> String:
   +moe = Nat.is_ne(ne, 0n) && Nat.is_gt(nl, 1n)
-  +words = Nat.is_eq(nl, 0n) || Nat.is_gt(nl, 4096n) || outside(d) || outside(dh) || outside(Nat.mul(g, dh))
-    || outside(Nat.mul(h, dh)) || outside(f) || (moe && (outside(fe) || outside(ne)))
+  +words = Nat.is_eq(nl, 0n) || Nat.is_gt(nl, 4096n) || outside(d) || outside(dh) || outside(g) || outside(h)
+    || Nat.is_gt(g, Nat.div(16777216n, dh)) || Nat.is_gt(h, Nat.div(16777216n, dh))
+    || outside(f) || (moe && (outside(fe) || outside(ne)))
   Bool.pick(String, Nat.is_lt(v, 2n) || Nat.is_gt(v, 16777216n), "shape-V",
   Bool.pick(String, Nat.is_gt(clog2(64n, Nat.is_lt(1n, v), v, 0n, 1n), w), "hid-vocab-cols",
   Bool.pick(String, Nat.is_eq(w, 0n) || Nat.is_gt(w, 20n), "w-shape-lk",
   Bool.pick(String, Nat.is_ne(dd, 2048n) && Nat.is_ne(dd, 32n), "shape-D",
-  Bool.pick(String, words, "shape-words",
-  Bool.pick(String, rows_refused(layout(nl, d, dh, h, g, f, fe, ne, v, dd, w)), "w-shape-mW", ""))))))
+  Bool.pick(String, words, "shape-words", "")))))
+
+def refusal_with(+err: String, +nl: Nat, +d: Nat, +dh: Nat, +h: Nat, +g: Nat, +f: Nat, +fe: Nat, +ne: Nat, +v: Nat, +dd: Nat, +w: Nat) -> String:
+  match err:
+    case "": Bool.pick(String, rows_refused(layout(nl, d, dh, h, g, f, fe, ne, v, dd, w)), "w-shape-mW", "")
+    case _: err
+
+def refusal(+nl: Nat, +d: Nat, +dh: Nat, +h: Nat, +g: Nat, +f: Nat, +fe: Nat, +ne: Nat, +v: Nat, +dd: Nat, +w: Nat) -> String:
+  refusal_with(pre_refusal(nl, d, dh, h, g, f, fe, ne, v, dd, w), nl, d, dh, h, g, f, fe, ne, v, dd, w)
 
 def last_word(ws: List<&2, String>, acc: String) -> String:
   match ws:
@@ -209,8 +217,10 @@ def nat(lines: P.Lines, name: String) -> IO(Nat):
 
 def checked(+nl: Nat, +d: Nat, +dh: Nat, +h: Nat, +g: Nat, +f: Nat, +fe: Nat, +ne: Nat, +v: Nat, +dd: Nat, +w: Nat) -> IO(G.Layout):
   do IO<G.Layout>:
-    ok : Unit <- admit(refusal(nl, d, dh, h, g, f, fe, ne, v, dd, w))
-    return layout(nl, d, dh, h, g, f, fe, ne, v, dd, w)
+    ok : Unit <- admit(pre_refusal(nl, d, dh, h, g, f, fe, ne, v, dd, w))
+    +built : G.Layout = layout(nl, d, dh, h, g, f, fe, ne, v, dd, w)
+    rows_ok : Unit <- admit(Bool.pick(String, rows_refused(built), "w-shape-mW", ""))
+    return built
 
 def table_nat(lines: P.Lines) -> IO(Nat):
   do IO<Nat>:

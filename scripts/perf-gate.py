@@ -9,6 +9,7 @@ a default for models it does not list. Lower the budget in the pull request that
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -28,7 +29,12 @@ def main() -> int:
     ap.add_argument("--samples", type=int, default=5)
     ap.add_argument("--budget", type=Path, default=ROOT / "scripts/perf-budget.json")
     args = ap.parse_args()
-    out = ROOT / "build" / f"perf-gate-{time.strftime('%Y%m%dT%H%M%S')}"
+    stamp = f"perf-gate-{time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
+    out = ROOT / "build" / stamp
+    suffix = 1
+    while out.exists():
+        out = ROOT / "build" / f"{stamp}-{suffix}"
+        suffix += 1
     subprocess.run([sys.executable, "-B", ROOT / "scripts/benchmark-standalone.py", "--compare", "cpp",
                     "--fixture", "accepted-proof", "--samples", str(args.samples), "--output", out],
                    check=True, stdout=subprocess.DEVNULL)

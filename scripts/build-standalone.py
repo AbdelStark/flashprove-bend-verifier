@@ -19,7 +19,7 @@ def identity():
         source = todo.pop()
         if source not in files:
             files.add(source)
-            for relative in re.findall(r"^import (\.[\w./-]+\.bend) as ", source.read_text(), re.M):
+            for relative in re.findall(r"^import (\.[\w./-]+\.bend)(?:\s+as\s+|\s*$)", source.read_text(), re.M):
                 todo.append((source.parent / relative).resolve())
     h = hashlib.sha256()
     for source in sorted(files):

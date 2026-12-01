@@ -4,6 +4,7 @@
 Each side gives chains' plan bytes, as the Binder writes them, labelled "<fixture> <tag>"; Bend may
 split one chain over several lines. On a difference it names the first round that differs.
 """
+import argparse
 import sys
 
 
@@ -35,8 +36,12 @@ def rounds(hexed):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("reference", help="reference file produced by scripts/plan-first-reference.py")
+    ap.add_argument("--kinds", help="comma-separated tag prefixes that must all be present (e.g. frame or segment,first)")
+    args = ap.parse_args()
     ref, fixture = {}, None
-    for line in open(sys.argv[1]):
+    for line in open(args.reference):
         words = line.split()
         if len(words) == 1:
             fixture = words[0]
@@ -48,22 +53,28 @@ def main():
         if len(words) >= 3:
             key = (words[0], " ".join(words[1:-1]))
             got[key] = got.get(key, "") + words[-1]
+    kinds = set(args.kinds.split(",")) if args.kinds else {tag.split()[0] for _, tag in got}
+    expected = {k for k in ref if k[1].split()[0] in kinds}
     bad = False
-    for key, value in got.items():
-        if ref.get(key) == value:
+    for key in sorted(expected - set(got)):
+        print(f"plan-first: {key[0]} {key[1]}: MISSING from Bend output")
+        bad = True
+    for key in sorted(set(got) - expected):
+        print(f"plan-first: {key[0]} {key[1]}: unexpected or missing from reference")
+        bad = True
+    for key in sorted(expected & set(got)):
+        value = got[key]
+        if ref[key] == value:
             print(f"plan-first: {key[0]} {key[1]}: {len(rounds(value))} rounds equal")
             continue
         bad = True
-        if key not in ref:
-            print(f"plan-first: {key[0]} {key[1]}: no reference line")
-            continue
         a, b = rounds(ref[key]), rounds(value)
         print(f"plan-first: {key[0]} {key[1]}: DIFFERS: {len(a)} rounds in the reference, {len(b)} in Bend")
         for i, (x, y) in enumerate(zip(a, b)):
             if x != y:
                 print(f"  round {i}: reference {x}, Bend {y}")
                 break
-    if bad or not got:
+    if bad or not expected:
         sys.exit(1)
 
 

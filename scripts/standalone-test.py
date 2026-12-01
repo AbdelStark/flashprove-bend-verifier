@@ -31,7 +31,7 @@ def run(binary, directory, args, status, expected, workers=None, parity_dir=None
     lines = [line for line in lines if not line.startswith("stage: ")]
     if result.returncode != status or lines != expected.splitlines():
         raise RuntimeError(f"expected {status} {expected!r}, got {result.returncode} {lines[-4:]!r}")
-    if status == 0 and stages and (stages[0] != PUBLIC or stages[-1] != "stage: request, file: PROOF"):
+    if status == 0 and workers is None and (not stages or stages[0] != PUBLIC or stages[-1] != "stage: request, file: PROOF"):
         raise RuntimeError(f"an accepted call must pass every stage, got {stages!r}")
     if stage and (not stages or stages[-1] != stage):
         raise RuntimeError(f"expected the refusal in {stage!r}, got {stages[-1:]!r}")

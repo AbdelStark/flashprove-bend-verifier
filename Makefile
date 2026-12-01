@@ -143,7 +143,9 @@ plan-account-diff: build/plan-account-reference build/plan-account-random  ## co
 	@build/plan-account-random 10000 > build/plan-account-random.txt
 	@diff build/plan-account-reference.txt build/plan-account-random.txt && echo "plan-account-diff: the accounting agrees on 10000 plans, whole and by part"
 
-build/plan-shapes-random: tests/plan_shapes_random.bend tests/plan_frames_random.bend src/plan_shapes.bend src/plan_frames.bend src/layout.bend src/weight_layout.bend src/weight_types.bend src/policy_frame.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend toolchain.lock | bootstrap
+STAGE_MODULES := $(wildcard src/*.bend)
+
+build/plan-shapes-random: tests/plan_shapes_random.bend tests/plan_frames_random.bend $(STAGE_MODULES) toolchain.lock | bootstrap
 	@.toolchain/bend/bin/bend tests/plan_shapes_random.bend -o $@
 
 plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from the public files with cp_verify's own on the bundled files and 4 perturbations
@@ -153,7 +155,7 @@ plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from th
 
 plan-chains-check: | bootstrap upstream  ## derive the bundled configurations' chains in Bend and compare their parameter bytes with the bundled files
 	@.toolchain/bend/bin/bend scripts/plan_chains.bend > build/plan-chains.txt
-	@python3 scripts/plan-chains-check.py < build/plan-chains.txt
+	@python3 scripts/plan-chains-check.py --expect-chains 24 --expect-accounting 4 < build/plan-chains.txt
 
 plan-chains-diff: | bootstrap upstream  ## derive the chains of 6 changed configurations in Bend and compare them with the pinned cp_verify's
 	@python3 scripts/plan-chains-reference.py 3 > build/plan-chains-reference.txt
@@ -165,24 +167,24 @@ plan-chains-soak: | bootstrap upstream  ## the same on all 16 changed configurat
 	@.toolchain/bend/bin/bend scripts/plan_chains.bend 8 > build/plan-chains-changed.txt
 	@python3 scripts/plan-chains-check.py --against build/plan-chains-reference.txt < build/plan-chains-changed.txt
 
-plan-first-diff: | bootstrap upstream  ## derive a proof file's first chain in Bend and compare its plan with cp_verify's on both sizes
-	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
-	@.toolchain/bend/bin/bend scripts/plan_first.bend > build/plan-first.txt
-	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-first.txt
+build/plan-first-reference.txt: scripts/plan-first-reference.py scripts/plan-first-hook.inc scripts/plan-first-inputs.inc scripts/plan-shapes-main.cpp scripts/plan-shapes-reference.py upstream.lock | upstream
+	@python3 scripts/plan-first-reference.py accepted-proof full-size > $@.tmp && mv $@.tmp $@
 
-plan-segments-diff: | bootstrap upstream  ## plan each segment's own rounds and the whole first chain in Bend from cp_verify's planner inputs; compare with cp_verify
-	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
+plan-first-diff: build/plan-first-reference.txt | bootstrap upstream  ## derive a proof file's first chain in Bend and compare its plan with cp_verify's on both sizes
+	@.toolchain/bend/bin/bend scripts/plan_first.bend > build/plan-first.txt
+	@python3 scripts/plan-first-check.py --kinds frame build/plan-first-reference.txt < build/plan-first.txt
+
+plan-segments-diff: build/plan-first-reference.txt | bootstrap upstream  ## plan each segment's own rounds and the whole first chain in Bend from cp_verify's planner inputs; compare with cp_verify
 	@python3 scripts/plan-segments-inputs.py build/plan-first-reference.txt build/plan_segments_inputs.bend
 	@.toolchain/bend/bin/bend scripts/plan_segments.bend > build/plan-segments.txt
-	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-segments.txt > build/plan-segments.cmp || { grep -v ' equal$$' build/plan-segments.cmp; exit 1; }
+	@python3 scripts/plan-first-check.py --kinds segment,first build/plan-first-reference.txt < build/plan-segments.txt > build/plan-segments.cmp || { grep -v ' equal$$' build/plan-segments.cmp; exit 1; }
 	@echo "plan-segments-diff: $$(grep -c ' segment .* equal$$' build/plan-segments.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-segments.cmp) first chains equal cp_verify's"
 
-plan-first-derived: | bootstrap upstream  ## derive a proof file's first chain, sub-proofs included, from the public files: compare its plan with cp_verify's, and its parameter bytes and the proof file's accounting with the bundled files
-	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
+plan-first-derived: build/plan-first-reference.txt | bootstrap upstream  ## derive a proof file's first chain, sub-proofs included, from the public files: compare its plan with cp_verify's, and its parameter bytes and the proof file's accounting with the bundled files
 	@.toolchain/bend/bin/bend scripts/plan_first_derived.bend > build/plan-first-derived.txt
-	@grep -E '^(accepted-proof|full-size) (segment|first) ' build/plan-first-derived.txt | python3 scripts/plan-first-check.py build/plan-first-reference.txt > build/plan-first-derived.cmp || { grep -v ' equal$$' build/plan-first-derived.cmp; exit 1; }
+	@grep -E '^(accepted-proof|full-size) (segment|first) ' build/plan-first-derived.txt | python3 scripts/plan-first-check.py --kinds segment,first build/plan-first-reference.txt > build/plan-first-derived.cmp || { grep -v ' equal$$' build/plan-first-derived.cmp; exit 1; }
 	@echo "plan-first-derived: $$(grep -c ' segment .* equal$$' build/plan-first-derived.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-first-derived.cmp) first chains derived from the public files equal cp_verify's"
-	@grep -E ' (proof\.first|accounting) ' build/plan-first-derived.txt | python3 scripts/plan-chains-check.py
+	@grep -E ' (proof\.first|accounting) ' build/plan-first-derived.txt | python3 scripts/plan-chains-check.py --expect-chains 4 --expect-accounting 4
 
 plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
 	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt
@@ -211,7 +213,7 @@ plans:  ## extract the four configuration-bound public plan bundles offline
 plans-reproduce: upstream  ## compare all bundled public plans with a fresh export from the pin
 	@python3 scripts/plan-profiles.py check
 
-build/inspect-plans: src/plan_cli.bend src/plan.bend src/plan_types.bend src/plan_catalog.bend src/wire_reader.bend src/header.bend src/commitment.bend src/hash_bytes.bend src/record_seeds.bend src/hashlib.bend toolchain.lock | bootstrap
+build/inspect-plans: $(STAGE_MODULES) toolchain.lock | bootstrap
 	@mkdir -p build
 	@.toolchain/bend/bin/bend src/plan_cli.bend -o $@
 
@@ -224,8 +226,6 @@ public-input-test: bootstrap plans upstream  ## reconstruct the public statement
 	@python3 scripts/public-input-test.py
 
 .PHONY: stages-test stages-full
-
-STAGE_MODULES := $(wildcard src/*.bend)
 
 build/key-stage: $(STAGE_MODULES) scripts/probes/key-stage.bend toolchain.lock | bootstrap
 	@mkdir -p build

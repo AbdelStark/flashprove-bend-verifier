@@ -23,7 +23,7 @@ spec.loader.exec_module(shapes)
 
 def build():
     tool = WORK / "plan-chains"
-    sources = [ROOT / "scripts" / n for n in ("plan-chains-main.cpp", "plan-chains-reference.py")]
+    sources = [ROOT / "upstream.lock", *(ROOT / "scripts" / n for n in ("plan-chains-main.cpp", "plan-chains-reference.py"))]
     if tool.exists() and all(s.stat().st_mtime < tool.stat().st_mtime for s in sources):
         return tool
     if WORK.exists():

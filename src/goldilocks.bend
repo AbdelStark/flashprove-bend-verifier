@@ -23,7 +23,7 @@ def mulhi_at(+h: Nat, +a: U32, +b: U32) -> U32:
 def mulhi(+a: U32, +b: U32) -> U32:
   mulhi_at(Nat.mul(256n, 256n), a, b)
 
-def radix() -> Nat: Nat.mul(65536n, 65536n)
+def radix() -> Nat: Nat.mul(Nat.mul(256n, 256n), Nat.mul(256n, 256n))
 
 def high_word(n: Nat) -> Nat: Nat.div(n, radix())
 
