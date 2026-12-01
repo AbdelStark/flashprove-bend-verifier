@@ -68,7 +68,7 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
-.PHONY: plan-chains-check plan-chains-diff plan-chains-soak
+.PHONY: plan-chains-check plan-chains-diff plan-chains-soak plan-first-diff
 .PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff plan-shapes-soak
 
 build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
@@ -152,6 +152,11 @@ plan-chains-soak: | bootstrap upstream  ## the same on all 16 changed configurat
 	@python3 scripts/plan-chains-reference.py 8 > build/plan-chains-reference.txt
 	@.toolchain/bend/bin/bend scripts/plan_chains.bend 8 > build/plan-chains-changed.txt
 	@python3 scripts/plan-chains-check.py --against build/plan-chains-reference.txt < build/plan-chains-changed.txt
+
+plan-first-diff: | bootstrap upstream  ## derive a proof file's first chain in Bend and compare its plan with cp_verify's on both sizes
+	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
+	@.toolchain/bend/bin/bend scripts/plan_first.bend > build/plan-first.txt
+	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-first.txt
 
 plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
 	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt
