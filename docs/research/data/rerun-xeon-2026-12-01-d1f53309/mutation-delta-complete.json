@@ -1,0 +1,93 @@
+[
+  {
+    "index": 1,
+    "file": "commitment.bend",
+    "line": 28,
+    "name": "short-file",
+    "outcome": "survived",
+    "seconds": 1684,
+    "job_id": 7954
+  },
+  {
+    "index": 2,
+    "file": "commitment.bend",
+    "line": 29,
+    "name": "key-refused",
+    "outcome": "survived",
+    "seconds": 1682,
+    "job_id": 7954
+  },
+  {
+    "index": 3,
+    "file": "commitment.bend",
+    "line": 61,
+    "name": "configuration-too-long",
+    "outcome": "survived",
+    "seconds": 1686,
+    "job_id": 7954
+  },
+  {
+    "index": 4,
+    "file": "commitment.bend",
+    "line": 108,
+    "name": "commitment-record",
+    "outcome": "survived",
+    "seconds": 1674,
+    "job_id": 7954
+  },
+  {
+    "index": 21,
+    "file": "header.bend",
+    "line": 95,
+    "name": "version-unknown-policy",
+    "outcome": "survived",
+    "seconds": 1689,
+    "job_id": 7954
+  },
+  {
+    "index": 117,
+    "file": "policy_scales.bend",
+    "line": 30,
+    "name": "unsupported-parameter-form:attention-shifts",
+    "outcome": "survived",
+    "seconds": 1651,
+    "job_id": 7968
+  },
+  {
+    "index": 118,
+    "file": "policy_scales.bend",
+    "line": 31,
+    "name": "unsupported-parameter-form:norm-shifts",
+    "outcome": "survived",
+    "seconds": 1680,
+    "job_id": 7954
+  },
+  {
+    "index": 125,
+    "file": "policy_scales.bend",
+    "line": 72,
+    "name": "unsupported-parameter-form:norm-shifts",
+    "outcome": "survived",
+    "seconds": 1678,
+    "job_id": 7954
+  },
+  {
+    "index": 129,
+    "file": "policy_tables.bend",
+    "line": 60,
+    "name": "unsupported-public-table-geometry",
+    "outcome": "killed",
+    "killed_by": "standalone-test",
+    "seconds": 218,
+    "job_id": 7954
+  },
+  {
+    "index": 171,
+    "file": "weight_layout.bend",
+    "line": 211,
+    "name": "weight_layout:refusal",
+    "outcome": "survived",
+    "seconds": 1628,
+    "job_id": 7968
+  }
+]

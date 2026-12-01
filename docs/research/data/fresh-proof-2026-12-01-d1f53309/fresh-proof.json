@@ -1,0 +1,34 @@
+{
+  "flashprove_commit": "9e2bdd8ff5bf9c62f18263d7dac189b0400b260c",
+  "serving_build": {
+    "program_sha256": {
+      "cp_commit": "89eafe7ea6e3ba0c697ca006717bf71552dded379dcc246911f89493df7837c7",
+      "cp_prove": "420cb489d635efc33a0570ae10243d28ddf5bcbf9c6aeaf29c4a1e79b7cda5fa",
+      "cp_verify": "7f9efc1e86a848a3715c6cc870e465ac2a1c5e8fd1eac09e4809023de7604394"
+    },
+    "compiler_sample": {
+      "cp_commit": "passed",
+      "cp_prove": "passed"
+    }
+  },
+  "cpp_source": "93afdaf592393a54ebd17b681d1c03295eb883f0161ff0e6ab872a3b39939595",
+  "bend_source": "d1f53309db937ebe7bc0377688c2b568b3ad97d14636bbb8626f3bb8a8e5f713",
+  "proof_bytes": 4153804,
+  "next_token": 301,
+  "public_sha256": {
+    "config/policy.txt": "8d9ae1dda2e503550cafade93c54c1b8ecc8eb4b6dab3b843c72a478bb892d2f",
+    "config/KL.bin": "b8fb55ed7c70c4cdc7bac01e804dd0dc79349022ba7972957c7e50a29dc974a2",
+    "config/layout.txt": "a0cce649d992c6f17d1e27c68ac4b900b828ff6ef0bfe8da7c2491fed9f02225",
+    "ivk/key.bin": "939a04824976c435f6c6711f8675a9b9cae5250f3e99d1c7031cb006b429335d",
+    "ivk/leaf/0.bin": "3f5502f83c05d3887127d617bec60290693bff7bf3f6ba119617fbddfaa11aeb",
+    "in/example.req": "3d509c14e5de33fe62f6d07ac2ffae3126c040edd780d2853e9194b4e22ea8e1",
+    "out/example.y": "72bcff7efac4be2958aff15060f8b3d84edbb24bb9277cd4c5ba0cab94267bd2",
+    "out/example.proof": "39d620cdd261496d68f3a41b83143beeca99a65a27ecdd110c2ac26ac4d5a915"
+  },
+  "closing": [
+    "commitment: 49 closeness rounds of the one-time files rest on another source than the bound within a third of the distance; the table has a record: the binding of the weights rests on the theorem on codes (ePrint 2025/2055, Theorem 4.6), taken as given",
+    "proof of work: up to 32 bits counted in 38 rounds; with it the least round has 128.00 bits, without it 96.23 bits",
+    "result-v1 status=0 claim=next-token id=9cce5471d24d9e18e340123304265539beb252a324f05890f200f192ee74597a bits=128 work=32 work-rounds=38 least-round=128.00 least-round-without-work=96.23 commitment-assumed-rounds=49 record=1 r=63 e=64 T=64 tokens=none y=yes policy=exact-match C=256 theta=256 cap=0 s=16 sh=8 sT=4 F=24 above-clip=0 leaf=0 stages=key,leaf,request dw=8 build=d1f53309db937ebe7bc0377688c2b568b3ad97d14636bbb8626f3bb8a8e5f713",
+    "YES"
+  ]
+}

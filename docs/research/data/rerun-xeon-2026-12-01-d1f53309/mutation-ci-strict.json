@@ -1,0 +1,65 @@
+[
+ {
+  "index": 77,
+  "file": "lin_run.bend",
+  "line": 96,
+  "name": "lin_run:reason",
+  "outcome": "killed",
+  "killed_by": "request-claims-test",
+  "seconds": 536
+ },
+ {
+  "index": 123,
+  "file": "policy_scales.bend",
+  "line": 57,
+  "name": "KL-length",
+  "outcome": "killed",
+  "killed_by": "standalone-test",
+  "seconds": 216
+ },
+ {
+  "index": 127,
+  "file": "policy_tables.bend",
+  "line": 30,
+  "name": "public-table-length",
+  "outcome": "killed",
+  "killed_by": "standalone-test",
+  "seconds": 217
+ },
+ {
+  "index": 128,
+  "file": "policy_tables.bend",
+  "line": 33,
+  "name": "policy_tables:error",
+  "outcome": "killed",
+  "killed_by": "public-input-test",
+  "seconds": 288
+ },
+ {
+  "index": 131,
+  "file": "request_stage.bend",
+  "line": 100,
+  "name": "request-binding-slot",
+  "outcome": "killed",
+  "killed_by": "stages-test",
+  "seconds": 1181
+ },
+ {
+  "index": 136,
+  "file": "round_io.bend",
+  "line": 77,
+  "name": "noncanonical-element",
+  "outcome": "killed",
+  "killed_by": "stages-test",
+  "seconds": 1187
+ },
+ {
+  "index": 180,
+  "file": "wire_reader.bend",
+  "line": 71,
+  "name": "plan-length",
+  "outcome": "killed",
+  "killed_by": "stages-test",
+  "seconds": 980
+ }
+]
