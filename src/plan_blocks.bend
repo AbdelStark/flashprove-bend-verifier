@@ -1137,9 +1137,15 @@ def solve_stages(+d: P.Draft, +first: GroupSize, +first_t: N.Big, +choice: List<
   +x = stages.go(choice, False{}, d1, first, first, 0, [Stage{first, first_t, []}])
   Solving{sol_d(x), List.reverse(&2, Stage, sol_st(x)), False{}}
 
+# Tail-recursive: a first chain has tens of thousands of rounds.
+def rounds_length(xs: List<&2, P.PlanRound>, +n: U32) -> U32:
+  match xs:
+    case []: n
+    case _ <> rest: rounds_length(rest, U32.add(n, 1))
+
 # A fresh number for a tree marked OneList (see the shortcut above).
 def fresh_number(+d: P.Draft, +tag: U32) -> N.Big:
-  N.Big.add(N.Big.two_to(48), N.Big.add(N.Big.mul(big(U32.from_nat(List.length(&2, P.PlanRound, P.Draft.rounds(d)))), [4]), big(tag)))
+  N.Big.add(N.Big.two_to(48), N.Big.add(N.Big.mul(big(rounds_length(P.Draft.rounds(d), 0)), [4]), big(tag)))
 
 def within(+d: P.Draft, +place: String, +t: N.Big, +x: Stage) -> P.Draft:
   Bool.pick(P.Draft, C.big_lt(st_t(x), t), P.Draft.refuse(d, place ++ ": a list is longer than the stage's random coordinates were sized for"), d)

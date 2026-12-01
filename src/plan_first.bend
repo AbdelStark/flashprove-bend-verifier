@@ -7,6 +7,7 @@ import ./plan_frames.bend as F
 import ./plan_shapes.bend as S
 import ./plan_chains.bend as K
 import ./policy_frame.bend as Fr
+import ./plan_segments.bend as Sg
 
 # A proof file's first chain: a port of the pinned blocks/iop/req.h (req_groups with the kept
 # messages' shapes, req_plan) and blocks/frame/files.h (file_proof's first chain), on the
@@ -15,13 +16,24 @@ import ./policy_frame.bend as Fr
 
 # --- The sub-proofs' rounds after each commit point (ReqSubPlan)
 
-# SubNone: no sub-proof rounds; the frame's own rounds alone.
+# SubNone: no sub-proof rounds; the frame's own rounds alone. SubSegs: each segment's planner
+# (src/plan_segments.bend), in the links' order.
 type SubPlan is Data:
   SubNone{}
+  SubSegs{segs: List<&2, Sg.Seg>}
+
+def sub_seg(xs: List<&2, Sg.Seg>, +d: P.Draft, +link: Nat, +moment: U32) -> P.Draft:
+  match xs:
+    case []: d
+    case +x <> rest:
+      match link:
+        case 0n: Sg.seg_rounds(x, d, moment)
+        case 1n+j: sub_seg(rest, d, j, moment)
 
 def sub_rounds(sub: SubPlan, +d: P.Draft, +link: U32, +moment: U32) -> P.Draft:
   match sub:
     case SubNone{}: d
+    case SubSegs{xs}: sub_seg(xs, d, U32.to_nat(link), moment)
 
 # --- req.h: req_groups, keeping each kept message whole
 

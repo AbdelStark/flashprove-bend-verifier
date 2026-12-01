@@ -567,7 +567,7 @@ def hex(+xs: H.Bytes) -> String:
 def plan_bytes(p: P.Planned) -> H.Bytes:
   P.Planned{+s, +rs, _, _, _, _} = p
   H.cat([item("the format's version", [72, 56, 50, 49, 0, 0, 0, 0]), u32b(2), u32b(1), u32b(B.set_salt_bytes(s)), u32b(B.set_nonce_bytes(s)),
-    u32b(set_position_bytes(s)), u32b(C.Setting.samples(s)), boolb(B.set_saved(s)), u64b(S.nat(List.length(&2, P.PlanRound, rs))), rounds_bytes(rs)])
+    u32b(set_position_bytes(s)), u32b(C.Setting.samples(s)), boolb(B.set_saved(s)), u64b(big(B.rounds_length(rs, 0))), rounds_bytes(rs)])
 
 # A shared chain's parameter bytes: the plan, the configuration, lin_bind_parameters.
 def shared_bytes(+p: P.Planned, +config: H.Bytes, +codes: Codes, +S: LinShape) -> H.Bytes:
