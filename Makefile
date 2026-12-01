@@ -42,8 +42,8 @@ ci-core: docs-check benchmark-test check laws plans-reproduce plan-test  ## docs
 ci-tests: test test-native  ## expectation tests on both Bend lanes
 ci-standalone: standalone-test standalone-rejections public-input-test request-claims-test  ## the native verifier against the published proofs and the C++ refusals
 ci-stages: stages-test  ## stage evidence against the reference
-ci-planner: plan-numbers-diff plan-codes-diff plan-plans-diff plan-account-diff plan-blocks-diff plan-frames-diff  ## the planner's layers against the pinned C++
-ci-chains: plan-shapes-diff plan-chains-check plan-chains-diff  ## derived sizes and chain bytes against cp_verify and the bundled files
+ci-planner: plan-numbers-diff plan-codes-diff plan-plans-diff plan-account-diff plan-blocks-diff plan-frames-diff plan-first-diff plan-segments-diff  ## the planner's layers against the pinned C++
+ci-chains: plan-shapes-diff plan-chains-check plan-chains-diff plan-first-derived  ## derived sizes and chain bytes against cp_verify and the bundled files
 
 smoke: docs-check generated-check laws standalone upstream  ## a quick local check: proofs, then the native verifier on both small proofs and one altered bit
 	@python3 -B scripts/smoke.py
@@ -80,7 +80,7 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
-.PHONY: plan-chains-check plan-chains-diff plan-chains-soak
+.PHONY: plan-chains-check plan-chains-diff plan-chains-soak plan-first-diff plan-segments-diff plan-first-derived
 .PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff plan-shapes-soak
 
 build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
@@ -164,6 +164,25 @@ plan-chains-soak: | bootstrap upstream  ## the same on all 16 changed configurat
 	@python3 scripts/plan-chains-reference.py 8 > build/plan-chains-reference.txt
 	@.toolchain/bend/bin/bend scripts/plan_chains.bend 8 > build/plan-chains-changed.txt
 	@python3 scripts/plan-chains-check.py --against build/plan-chains-reference.txt < build/plan-chains-changed.txt
+
+plan-first-diff: | bootstrap upstream  ## derive a proof file's first chain in Bend and compare its plan with cp_verify's on both sizes
+	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
+	@.toolchain/bend/bin/bend scripts/plan_first.bend > build/plan-first.txt
+	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-first.txt
+
+plan-segments-diff: | bootstrap upstream  ## plan each segment's own rounds and the whole first chain in Bend from cp_verify's planner inputs; compare with cp_verify
+	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
+	@python3 scripts/plan-segments-inputs.py build/plan-first-reference.txt build/plan_segments_inputs.bend
+	@.toolchain/bend/bin/bend scripts/plan_segments.bend > build/plan-segments.txt
+	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-segments.txt > build/plan-segments.cmp || { grep -v ' equal$$' build/plan-segments.cmp; exit 1; }
+	@echo "plan-segments-diff: $$(grep -c ' segment .* equal$$' build/plan-segments.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-segments.cmp) first chains equal cp_verify's"
+
+plan-first-derived: | bootstrap upstream  ## derive a proof file's first chain, sub-proofs included, from the public files: compare its plan with cp_verify's, and its parameter bytes and the proof file's accounting with the bundled files
+	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
+	@.toolchain/bend/bin/bend scripts/plan_first_derived.bend > build/plan-first-derived.txt
+	@grep -E '^(accepted-proof|full-size) (segment|first) ' build/plan-first-derived.txt | python3 scripts/plan-first-check.py build/plan-first-reference.txt > build/plan-first-derived.cmp || { grep -v ' equal$$' build/plan-first-derived.cmp; exit 1; }
+	@echo "plan-first-derived: $$(grep -c ' segment .* equal$$' build/plan-first-derived.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-first-derived.cmp) first chains derived from the public files equal cp_verify's"
+	@grep -E ' (proof\.first|accounting) ' build/plan-first-derived.txt | python3 scripts/plan-chains-check.py
 
 plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
 	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt
