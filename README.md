@@ -119,7 +119,8 @@ The whole pipeline is ordinary Bend. Bend compiles it to C, and Clang compiles t
 
 ```sh
 make help                 # every target
-make ci                   # local conformance suite
+make smoke                # about 40 s warm: proofs, then both small proofs and one altered bit
+make ci                   # local conformance suite (CI runs its six groups in parallel)
 make standalone-full      # all four published proofs
 make standalone-extended  # 122 altered sets vs. the C++ reference
 make fuzz                 # random byte mutations, Bend vs. C++
