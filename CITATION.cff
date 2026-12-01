@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software or its benchmark records, please cite it using these metadata."
+title: "flashprove-bend-verifier: A standalone CPU verifier for FlashProve inference proofs in Bend 2"
+abstract: >-
+  Standalone CPU verifier for FlashProve H821 inference proofs written in Bend 2,
+  with machine-checked arithmetic and decoding laws, differential conformance tests
+  against C++ and Lean, and paired CPU benchmarks.
+type: software
+authors:
+  - given-names: "Abdel"
+    alias: "AbdelStark"
+repository-code: "https://github.com/AbdelStark/flashprove-bend-verifier"
+license: Apache-2.0
+version: "0.1.0"
+date-released: "2026-12-01"
+keywords:
+  - ai-verification
+  - verifiable-inference
+  - formal-verification
+  - zero-knowledge-proofs
+  - bend
+  - flashprove
+  - goldilocks

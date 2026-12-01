@@ -6,7 +6,7 @@ For any other bug, open an issue with the input or fixture name, the command you
 
 ## Build a verifier you can check
 
-You need Linux or macOS with Git, curl, make, clang, clang++ and Python 3.11 or newer on your path. On Linux, the C++ reference build also needs g++ 13 or newer and the GNU coreutils and findutils. Run everything from the repository root.
+You need Linux or macOS with Git, curl, make, clang, clang++ and Python 3.11 or newer on your path. On Linux, the C++ reference build also needs g++ 13 or newer and the GNU coreutils and findutils. Running `make kernel-check` supports macOS arm64 and Linux x86_64 and unpacks a pinned Lean v4.34.0 archive using `zstd` or Python 3.14+'s built-in `compression.zstd`. Run everything from the repository root.
 
 ```sh
 make bootstrap
@@ -24,7 +24,7 @@ A pull request that changes verification behavior should name the requirement it
 
 ## Before you open a pull request
 
-Run `make ci` and `make docs-check`; `make smoke` is the quick check while you work. GitHub Actions runs `make ci` as six parallel groups (`ci-core`, `ci-tests`, `ci-standalone`, `ci-stages`, `ci-planner`, `ci-chains`), plus a seeded `make fuzz` on the two small fixtures. Its whole-proof calls use only the small fixtures, so:
+Run `make ci` and `make docs-check`; `make smoke` is the quick check while you work. GitHub Actions runs `make ci` as six parallel groups (`ci-core`, `ci-tests`, `ci-standalone`, `ci-stages`, `ci-planner`, `ci-chains`), plus a seeded `make fuzz` on the two small fixtures and `make perf-gate` on the small exact-match fixture. Its whole-proof calls use only the small fixtures, so:
 
 - for a change on the verification path, run `make fuzz` locally too;
 - for end-to-end coverage of all four published proofs, run `make standalone-full`.
