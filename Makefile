@@ -1,5 +1,7 @@
 # Build, verification and measurement commands used in the documentation.
 export BEND_NO_TELEMETRY := 1
+# Every CI group starts from a fresh checkout; targets write into build/.
+$(shell mkdir -p build)
 
 .PHONY: help bootstrap upstream check test test-native laws kernel-check docs-check spikes ci ci-core ci-tests ci-standalone ci-stages ci-planner ci-chains smoke
 
