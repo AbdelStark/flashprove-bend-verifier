@@ -1,7 +1,9 @@
 # Build, verification and measurement commands used in the documentation.
 export BEND_NO_TELEMETRY := 1
+# Every CI group starts from a fresh checkout; targets write into build/.
+$(shell mkdir -p build)
 
-.PHONY: help bootstrap upstream check test test-native laws kernel-check docs-check spikes ci
+.PHONY: help bootstrap upstream check test test-native laws kernel-check docs-check spikes ci ci-core ci-tests ci-standalone ci-stages ci-planner ci-chains smoke
 
 help:  ## list the targets
 	@awk '/^[a-z0-9-]+:.*## / {target = $$1; sub(/:$$/, "", target); sub(/^.*## /, ""); printf "%-24s %s\n", target, $$0}' $(MAKEFILE_LIST)
@@ -34,7 +36,17 @@ docs-check:  ## mechanical anti-drift checks over the Markdown
 spikes: bootstrap upstream  ## time Bend kernels against C and Python references
 	@sh research/spikes/run.sh
 
-ci: docs-check benchmark-test check laws plans-reproduce test test-native plan-test public-input-test stages-test standalone-test standalone-rejections request-claims-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff plan-chains-check plan-chains-diff  ## run local conformance checks (Actions also runs seeded fuzz cases)
+# CI runs these groups as parallel jobs; `make ci` runs them all locally.
+ci: ci-core ci-tests ci-standalone ci-stages ci-planner ci-chains  ## run local conformance checks (Actions also runs seeded fuzz cases)
+ci-core: docs-check benchmark-test check laws plans-reproduce plan-test  ## docs, type and proof checks, and the bundled plans
+ci-tests: test test-native  ## expectation tests on both Bend lanes
+ci-standalone: standalone-test standalone-rejections public-input-test request-claims-test  ## the native verifier against the published proofs and the C++ refusals
+ci-stages: stages-test  ## stage evidence against the reference
+ci-planner: plan-numbers-diff plan-codes-diff plan-plans-diff plan-account-diff plan-blocks-diff plan-frames-diff plan-first-diff plan-segments-diff  ## the planner's layers against the pinned C++
+ci-chains: plan-shapes-diff plan-chains-check plan-chains-diff plan-first-derived  ## derived sizes and chain bytes against cp_verify and the bundled files
+
+smoke: docs-check generated-check laws standalone upstream  ## a quick local check: proofs, then the native verifier on both small proofs and one altered bit
+	@python3 -B scripts/smoke.py
 
 .PHONY: oracle generated-check
 
@@ -131,7 +143,7 @@ plan-account-diff: build/plan-account-reference build/plan-account-random  ## co
 	@build/plan-account-random 10000 > build/plan-account-random.txt
 	@diff build/plan-account-reference.txt build/plan-account-random.txt && echo "plan-account-diff: the accounting agrees on 10000 plans, whole and by part"
 
-build/plan-shapes-random: tests/plan_shapes_random.bend tests/plan_frames_random.bend src/plan_shapes.bend src/plan_frames.bend src/layout.bend src/weight_catalog.bend src/weight_types.bend src/policy_frame.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend toolchain.lock | bootstrap
+build/plan-shapes-random: tests/plan_shapes_random.bend tests/plan_frames_random.bend src/plan_shapes.bend src/plan_frames.bend src/layout.bend src/weight_layout.bend src/weight_types.bend src/policy_frame.bend src/plan_blocks.bend src/plan_plans.bend src/plan_codes.bend src/plan_numbers.bend toolchain.lock | bootstrap
 	@.toolchain/bend/bin/bend tests/plan_shapes_random.bend -o $@
 
 plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from the public files with cp_verify's own on the bundled files and 4 perturbations

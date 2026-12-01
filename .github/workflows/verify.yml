@@ -1,17 +1,76 @@
 name: Verify FlashProve proofs
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+# A newer push to the same pull request replaces its running checks.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The conformance suite (`make ci`) runs as parallel groups. The C++ reference is cached by its pin.
 jobs:
-  conformance:
+  core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: make ci
+      - run: make ci-core
+
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make ci-tests
+
+  standalone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/cp_verify
+          key: oracle-${{ runner.os }}-${{ hashFiles('upstream.lock', 'scripts/oracle-build.sh') }}
+      # A restored binary is older than the checkout; mark it current so make keeps it.
+      - run: test ! -e build/cp_verify || touch build/cp_verify
+      - run: make ci-standalone
       # A new seed per commit: the cases differ from run to run and a failure names its seed.
       - run: make fuzz FUZZ_ARGS="-n 32 --seed ${{ github.sha }}"
       - run: make perf-gate
+
+  stages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make ci-stages
+
+  planner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make ci-planner
+
+  chains:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make ci-chains
+
+  # One required check for branch protection: it passes only when every group passes.
+  conformance:
+    if: always()
+    needs: [core, tests, standalone, stages, planner, chains]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = false
 
   # The full-size runs and the benchmarks behind each requirement in docs/spec. Start it by hand.
   extended:
@@ -24,6 +83,7 @@ jobs:
       - run: make standalone-full standalone-extended stages-full worker-parity
       - run: make fuzz FUZZ_ARGS="-n 250 --seed ${{ github.sha }}-extended"
       - run: make mutation-test MUTATE_ARGS="-j 2 --strict --names noncanonical-element,public-table-length,KL-length,plan-length"
+      - run: make plan-shapes-soak plan-chains-soak
       - run: make benchmark-standalone BENCH_ARGS="--output build/benchmark-cpp"
       - run: make benchmark-workers BENCH_ARGS="--worker-counts 1 2 4 --output build/benchmark-workers"
       - run: make benchmark-onbytes BENCH_ARGS="--workers 1 --output build/benchmark-lean"

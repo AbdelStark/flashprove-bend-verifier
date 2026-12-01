@@ -5,7 +5,7 @@ import ./ff_stack_rotary.bend as Rot
 import ./ff_shape.bend as G
 import ./weight_types.bend as W
 import ./weight_rows.bend as WR
-import ./weight_catalog.bend as Catalog
+import ./weight_layout.bend as Catalog
 import ./segment_attention_aff.bend as A
 import ./segment_attention_psc.bend as P
 import ./policy_tables.bend as Tables
