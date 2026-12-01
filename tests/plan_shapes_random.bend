@@ -6,7 +6,7 @@ import ../src/plan_shapes.bend as S
 import ../src/policy_frame.bend as Fr
 import ../src/layout.bend as L
 import ../src/weight_types.bend as G
-import ../src/weight_catalog.bend as W
+import ../src/weight_layout.bend as W
 import ./plan_frames_random.bend as R
 
 # Differential test of src/plan_shapes.bend against cp_verify's own sizing
@@ -14,7 +14,7 @@ import ./plan_frames_random.bend as R
 # accepted-proof and full-size, each one changed number of a frame line. The frame lines are
 # tests/plan_frames_random.bend's (the same as accepted-proof's and full-size's policy.txt); the
 # segments are layout.txt's group lines, copied below from the pinned examples; the committed
-# matrix's units are src/weight_catalog.bend's. The expected lines are the reference's output for
+# matrix's units are src/weight_layout.bend's, derived from the model lines. The expected lines are the reference's output for
 # the bundled configurations; `make plan-shapes-diff` and `make plan-shapes-soak` add perturbations.
 
 def small_groups_0() -> List<&2, L.Group>:

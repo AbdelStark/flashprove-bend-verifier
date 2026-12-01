@@ -9,7 +9,7 @@ import ../src/plan_chains.bend as K
 import ../src/policy_frame.bend as Fr
 import ../src/layout.bend as L
 import ../src/weight_types.bend as G
-import ../src/weight_catalog.bend as W
+import ../src/weight_layout.bend as W
 import ../src/hash_bytes.bend as H
 import ../src/commitment.bend as Cm
 import ../tests/plan_frames_random.bend as R
