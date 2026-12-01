@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: make ci-core
 
   tests:
@@ -25,6 +27,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: make ci-tests
 
   standalone:
@@ -32,6 +36,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cp_verify
@@ -48,6 +54,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: make ci-stages
 
   planner:
@@ -55,6 +63,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: make ci-planner
 
   chains:
@@ -62,6 +72,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: make ci-chains
 
   # One required check for branch protection: it passes only when every group passes.
@@ -69,6 +81,7 @@ jobs:
     if: always()
     needs: [core, tests, standalone, stages, planner, chains]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = false
 
@@ -79,10 +92,12 @@ jobs:
     timeout-minutes: 330
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: make kernel-check
       - run: make standalone-full standalone-extended stages-full worker-parity
       - run: make fuzz FUZZ_ARGS="-n 250 --seed ${{ github.sha }}-extended"
-      - run: make mutation-test MUTATE_ARGS="-j 2 --strict --names noncanonical-element,public-table-length,KL-length,plan-length"
+      - run: make mutation-test MUTATE_ARGS="-j 2 --strict --names noncanonical-element,public-table-length,KL-length,plan-length,request-binding-slot,lin_run:reason,policy_tables:error"
       - run: make plan-shapes-soak plan-chains-soak
       - run: make benchmark-standalone BENCH_ARGS="--output build/benchmark-cpp"
       - run: make benchmark-workers BENCH_ARGS="--worker-counts 1 2 4 --output build/benchmark-workers"

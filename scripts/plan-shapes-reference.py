@@ -25,7 +25,7 @@ ANCHOR = "  sizedH = blk::sized(PS.frame, subH);\n"
 
 def build():
     tool = WORK / "plan-shapes"
-    sources = [ROOT / "scripts" / n for n in ("plan-shapes-hook.inc", "plan-shapes-main.cpp", "plan-shapes-reference.py")]
+    sources = [ROOT / "upstream.lock", *(ROOT / "scripts" / n for n in ("plan-shapes-hook.inc", "plan-shapes-main.cpp", "plan-shapes-reference.py"))]
     if tool.exists() and all(s.stat().st_mtime < tool.stat().st_mtime for s in sources):
         return tool
     if WORK.exists():

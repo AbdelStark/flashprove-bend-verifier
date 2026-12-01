@@ -2,8 +2,7 @@
 """Checks (types, termination, proofs) every .bend file under the given directories with
 `bend <file> --check-only`. Usage: scripts/bend-check.py [-j N] [FILE_OR_DIR ...]
 
-Pure sources must pass the pinned checker. The native CLI's single execv host effect
-has one audited diagnostic below. Exit status: 0 if all checks pass, 1 otherwise.
+All sources must pass the pinned checker cleanly. Exit status: 0 if all checks pass, 1 otherwise.
 """
 import argparse
 import os

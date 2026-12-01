@@ -414,6 +414,32 @@ law e3_coef2:
   exs K: Nat
   {Nat.add(Nat.add(Nat.add(Nat.mul(value(q, Gl.Gl{a0h, a0l}), value(q, Gl.Gl{b2h, b2l})), Nat.mul(value(q, Gl.Gl{a1h, a1l}), value(q, Gl.Gl{b1h, b1l}))), Nat.mul(value(q, Gl.Gl{a2h, a2l}), value(q, Gl.Gl{b0h, b0l}))), Nat.mul(q, K)) == Nat.add(coef(q, 2n, e3_spec(h, q, a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l)), Nat.add(Nat.mul(q, Nat.mul(q, K)), K)) : Nat}
 
+# Extension law 4. Every coefficient of E3.mul's product is canonical: below p, stated as value + q <= q^2.
+law e3_canonical:
+  for +k: Nat
+  for +a0h: U32
+  for +a0l: U32
+  for +a1h: U32
+  for +a1l: U32
+  for +a2h: U32
+  for +a2l: U32
+  for +b0h: U32
+  for +b0l: U32
+  for +b1h: U32
+  for +b1l: U32
+  for +b2h: U32
+  for +b2l: U32
+  for +h: Nat
+  for +r16: Nat
+  for +hh: {Nat.add(4n, r16) == h : Nat}
+  for +e16: {pow2(16n) == h : Nat}
+  for +q: Nat
+  for +r32: Nat
+  for +hq: {Nat.add(4n, r32) == q : Nat}
+  for +e32: {pow2(32n) == q : Nat}
+  for +eq: {Nat.mul(h, h) == q : Nat}
+  {Nat.is_le(Nat.add(coef(q, k, e3_spec(h, q, a0h, a0l, a1h, a1l, a2h, a2l, b0h, b0l, b1h, b1l, b2h, b2l)), q), Nat.mul(q, q)) == True{} : Bool}
+
 # Decoding law. The decoders accept a 64-bit word as a field element only when
 # Ch.field_candidate(hi, lo) is nonzero; that happens exactly when hi * q + lo is canonical.
 law field_check:

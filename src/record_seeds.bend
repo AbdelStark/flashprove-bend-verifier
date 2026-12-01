@@ -1,4 +1,5 @@
 import Base
+import ./chain.bend as Ch
 import ./hash_bytes.bend as H
 
 # R4.8, R5.4. The round label is 2^32, giving 2^48 + 162 in the hash label.
@@ -13,18 +14,18 @@ def queries(count: Nat, +rho: H.Bytes, +j: U32) -> H.Bytes:
 type Draw is Data:
   Draw{bytes: H.Bytes, zero: Bool, rest: List<&2, U32>}
 
-# R6.4. Goldilocks rejects a word exactly when its high limb is 2^32-1
-# and its low limb is nonzero. Six misses yield zero.
+# R6.4. Goldilocks rejects a word exactly when Ch.field_candidate(hi, lo) is zero
+# (high limb 2^32-1 and nonzero low limb). Six misses yield zero.
+def base_attempt(tries: Nat, valid: Bool, +lo: U32, +hi: U32, xs: List<&2, U32>) -> Draw:
+  match tries valid xs:
+    case _ True{} rest: Draw{H.cat([H.le(lo), H.le(hi)]), U32.is_zero(U32.or(lo, hi)), rest}
+    case 0n False{} rest: Draw{H.word(0), True{}, rest}
+    case 1n+p False{} +a <> +b <> tail:
+      base_attempt(p, U32.is_ne(Ch.field_candidate(b, a), 0), a, b, tail)
+    case 1n+p False{} _: Draw{H.word(0), True{}, []}
+
 def base(tries: Nat, xs: List<&2, U32>) -> Draw:
-  match tries xs:
-    case 0n rest: Draw{H.word(0), True{}, rest}
-    case 1n+p 0 <> 4294967295 <> tail:
-      Draw{H.cat([H.le(0), H.le(4294967295)]), False{}, tail}
-    case 1n+p lo <> 4294967295 <> tail:
-      base(p, tail)
-    case 1n+p +lo <> +hi <> tail:
-      Draw{H.cat([H.le(lo), H.le(hi)]), U32.is_zero(U32.or(lo, hi)), tail}
-    case 1n+p _: Draw{H.word(0), True{}, []}
+  base_attempt(tries, False{}, 0, 0, xs)
 
 def third(draw: Draw, a: H.Bytes, b: H.Bytes, ab_zero: Bool) -> Draw:
   Draw{c, cz, rest} = draw

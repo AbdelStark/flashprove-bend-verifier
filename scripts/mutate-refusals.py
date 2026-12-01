@@ -38,24 +38,41 @@ CALL = re.compile(r"\brequire\(")
 
 
 def arguments(text: str, start: int) -> tuple[int, int, int] | None:
-    """Span of the first argument of the call whose '(' is at start, if its second is a "NO: " literal."""
-    depth, comma, i = 0, None, start
+    """Span of the first argument of a two-argument require(COND, REASON) call."""
+    depth, commas, i = 0, [], start
     while i < len(text):
         c = text[i]
         if c == '"':
-            i = text.index('"', i + 1)
+            i += 1
+            while i < len(text) and text[i] != '"':
+                if text[i] == '\\':
+                    i += 1
+                i += 1
         elif c in "([{<" and not (c == "<" and text[i + 1:i + 2] in ("-", "=")):
             depth += 1
         elif c in ")]}>" and not (c == ">" and text[i - 1:i] in ("-", "=")):
             depth -= 1
             if depth == 0:
                 break
-        elif c == "," and depth == 1 and comma is None:
-            comma = i
+        elif c == "," and depth == 1:
+            commas.append(i)
         i += 1
-    if comma is None or not text[comma + 1:].lstrip().startswith('"NO: '):
+    if len(commas) != 1 or depth != 0:
         return None
-    return start + 1, comma, i
+    return start + 1, commas[0], i
+
+
+def site_name(stem: str, reason: str) -> str:
+    """Return a non-empty, shell-safe name matching [A-Za-z0-9_:-]+ for a require(COND, REASON) site."""
+    literal = re.match(r'"NO: ([^"]*)"', reason)
+    if literal and literal[1]:
+        raw = re.sub(r":\s+", ":", literal[1].strip())
+        slug = re.sub(r"[^A-Za-z0-9_:-]+", "-", raw)
+        return slug if raw.endswith("-") else slug.rstrip("-")
+    if literal:
+        return f"{stem}:refusal"
+    ident = re.match(r"[A-Za-z_][\w.-]*", reason)
+    return f"{stem}:{ident[0]}" if ident else f"{stem}:dynamic"
 
 
 def sites() -> list[dict]:
@@ -67,10 +84,10 @@ def sites() -> list[dict]:
                 continue
             span = arguments(text, m.end() - 1)
             if span:
-                begin, comma, _ = span
-                name = re.match(r'\s*"NO: ([^"]*)"', text[comma + 1:])[1]
+                begin, comma, end = span
+                reason = text[comma + 1:end].strip()
                 found.append({"file": path.name, "offset": begin, "end": comma,
-                              "line": text.count("\n", 0, m.start()) + 1, "name": name})
+                              "line": text.count("\n", 0, m.start()) + 1, "name": site_name(path.stem, reason)})
     return found
 
 
@@ -85,8 +102,8 @@ def make(copy: Path, goals: list[str], log: Path) -> bool:
     with log.open("a") as out:
         out.write(f"\n$ make {' '.join(goals)}\n")
         out.flush()
-        # Mutants share the parent's .upstream; a concurrent fetch races on its git lock.
-        return subprocess.run(["make", "-o", "upstream", *goals], cwd=copy, stdout=out, stderr=subprocess.STDOUT,
+        # Mutants share the parent's .upstream and .toolchain; concurrent fetches/links race.
+        return subprocess.run(["make", "-o", "upstream", "-o", "bootstrap", *goals], cwd=copy, stdout=out, stderr=subprocess.STDOUT,
                               env={**os.environ, "BEND_NO_TELEMETRY": "1"}).returncode == 0
 
 
@@ -149,6 +166,8 @@ def main() -> int:
     for needed in ("cp_verify", "plans", "tables"):
         if not (ROOT / "build" / needed).exists():
             ap.error(f"build/{needed} is missing: run `make standalone oracle` first")
+    if not (ROOT / ".toolchain/bend/bin/bend").is_file():
+        ap.error(".toolchain is missing: run `make bootstrap` first")
     if not (ROOT / ".upstream/FlashProve").is_dir():
         ap.error(".upstream is missing: run `make upstream` first")
     work = Path(tempfile.mkdtemp(prefix="mutants-", dir=ROOT / "build"))

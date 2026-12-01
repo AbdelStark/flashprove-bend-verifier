@@ -24,7 +24,19 @@ if [[ ! -x "$install/bin/lean" ]]; then
   else
     printf '%s  %s\n' "$sum" "$archive" | shasum -a 256 -c --quiet
   fi
-  zstd -dc "$archive" | tar -xf - -C "$work"
+  if command -v zstd >/dev/null; then
+    zstd -dc "$archive" | tar -xf - -C "$work"
+  elif python3 -c 'from compression import zstd' 2>/dev/null; then
+    python3 - "$archive" <<'PY' | tar -xf - -C "$work"
+from compression import zstd
+import shutil, sys
+with zstd.open(sys.argv[1], "rb") as source:
+    shutil.copyfileobj(source, sys.stdout.buffer)
+PY
+  else
+    echo 'kernel-check: extracting the Lean archive requires zstd or Python 3.14+ with compression.zstd' >&2
+    exit 2
+  fi
   mv "$work/$release" "$install"
 fi
 export PATH="$install/bin:$PATH"

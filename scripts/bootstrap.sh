@@ -32,7 +32,9 @@ if [ -x "$dest/bin/bend" ] && [ "$(cat "$dest/.archive-sha256" 2>/dev/null)" = "
     echo "bootstrap: $dest reports '$version', expected bend $BEND_VERSION" >&2
     exit 1
   fi
-  ln -sfn "bend-$BEND_VERSION" "$link"
+  if [ "$(readlink "$link" 2>/dev/null || true)" != "bend-$BEND_VERSION" ]; then
+    ln -sfn "bend-$BEND_VERSION" "$link"
+  fi
   echo "bootstrap: bend $BEND_VERSION already installed at $link"
   exit 0
 fi
@@ -58,4 +60,4 @@ rm -rf "$dest"
 mv "$tmp/x/bend" "$dest"
 echo "$sum" > "$dest/.archive-sha256"
 ln -sfn "bend-$BEND_VERSION" "$link"
-echo "bootstrap: installed bend $("$link/bin/bend" version) at $link"
+echo "bootstrap: installed $("$link/bin/bend" version) at $link"

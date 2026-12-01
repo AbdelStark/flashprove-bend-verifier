@@ -1,4 +1,5 @@
 import Base
+import ./chain.bend as Ch
 import ./header.bend as Header
 import ./hash_bytes.bend as H
 import ./record_seeds.bend as Seeds
@@ -13,9 +14,7 @@ def unpack(-A: Type, pair: File & Result<&1, &1, U32 & String, A>) -> IO(File & 
 def canonical(xs: List<&2, U32>) -> Bool:
   match xs:
     case []: True{}
-    case 0 <> 4294967295 <> tail: canonical(tail)
-    case lo <> 4294967295 <> tail: False{}
-    case lo <> hi <> tail: canonical(tail)
+    case lo <> hi <> tail: U32.is_ne(Ch.field_candidate(hi, lo), 0) && canonical(tail)
     case _: False{}
 
 def record_chunk(record: Bool, xs: H.Bytes) -> Bool:
@@ -60,7 +59,7 @@ def sized_file(pair: File & U32, +ctx: H.Context) -> IO(H.Context):
   do IO<H.Context>:
     # R2.3 bound includes all file lengths and data; H.size already includes the label.
     checked : Unit <- Header.require(
-      Nat.is_le(Nat.add(H.size(ctx), Nat.add(8n, n)), 4294967168n), "configuration too long")
+      Nat.is_le(Nat.add(H.size(ctx), Nat.add(8n, n)), 4294967168n), "NO: configuration-too-long")
     chunks(Nat.div(n, 8192n), (f, H.update(ctx, H.word(length))), Nat.mod(n, 8192n), False{})
 
 def add_file(path: String, ctx: H.Context) -> IO(H.Context):
