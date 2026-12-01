@@ -68,7 +68,7 @@ build/verify-on-bytes: scripts/onbytes-build.sh upstream.lock | upstream
 benchmark-lean: lean-baseline  ## time Lean OnBytes alone on both exact-match proofs
 	@python3 scripts/onbytes-test.py --samples 3
 
-.PHONY: plan-chains-check plan-chains-diff plan-chains-soak plan-first-diff plan-segments-diff
+.PHONY: plan-chains-check plan-chains-diff plan-chains-soak plan-first-diff plan-segments-diff plan-first-derived
 .PHONY: plans plans-reproduce plan-test plan-numbers-diff plan-codes-diff plan-plans-diff plan-blocks-diff plan-frames-diff plan-account-diff plan-shapes-diff plan-shapes-soak
 
 build/plan-numbers-reference: scripts/plan-numbers-reference.cpp | upstream
@@ -164,6 +164,12 @@ plan-segments-diff: | bootstrap upstream  ## plan each segment's own rounds and 
 	@.toolchain/bend/bin/bend scripts/plan_segments.bend > build/plan-segments.txt
 	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-segments.txt > build/plan-segments.cmp || { grep -v ' equal$$' build/plan-segments.cmp; exit 1; }
 	@echo "plan-segments-diff: $$(grep -c ' segment .* equal$$' build/plan-segments.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-segments.cmp) first chains equal cp_verify's"
+
+plan-first-derived: | bootstrap upstream  ## derive a proof file's whole first chain, sub-proofs included, from the public files; compare with cp_verify's on both sizes
+	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
+	@.toolchain/bend/bin/bend scripts/plan_first_derived.bend > build/plan-first-derived.txt
+	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-first-derived.txt > build/plan-first-derived.cmp || { grep -v ' equal$$' build/plan-first-derived.cmp; exit 1; }
+	@echo "plan-first-derived: $$(grep -c ' segment .* equal$$' build/plan-first-derived.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-first-derived.cmp) first chains derived from the public files equal cp_verify's"
 
 plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
 	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt
