@@ -108,7 +108,8 @@ def main():
         if chain == "accounting":
             mine = bytes.fromhex(data).decode().split("\n")
             mine = [l for l in mine if l]
-            theirs = [l for l in catalog(fixture) if l.split()[0] in ("key", "leaf") or l.split()[1] in ("key", "leaf")]
+            stages = {l.split()[1] if l.startswith("bound ") else l.split()[0] for l in mine}
+            theirs = [l for l in catalog(fixture) if l.split()[0] in stages or l.split()[1] in stages]
             if sorted(mine) != sorted(theirs):
                 print(f"{fixture}: accounting differs:\n  derived {mine}\n  catalog {theirs}")
                 bad += 1
@@ -134,7 +135,7 @@ def main():
             print(f"{fixture} {chain}: {len(a)} parts derived, {len(b)} bundled")
     if bad:
         sys.exit(1)
-    print(f"plan-chains-check: {seen} chains equal the bundled files byte for byte; the key and leaf files' accounting equals the exported bounds for {accounted} configurations")
+    print(f"plan-chains-check: {seen} chains equal the bundled files byte for byte; the derived files' accounting equals the exported bounds for {accounted} configurations")
 
 
 if len(sys.argv) == 3 and sys.argv[1] == "--against":

@@ -165,11 +165,12 @@ plan-segments-diff: | bootstrap upstream  ## plan each segment's own rounds and 
 	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-segments.txt > build/plan-segments.cmp || { grep -v ' equal$$' build/plan-segments.cmp; exit 1; }
 	@echo "plan-segments-diff: $$(grep -c ' segment .* equal$$' build/plan-segments.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-segments.cmp) first chains equal cp_verify's"
 
-plan-first-derived: | bootstrap upstream  ## derive a proof file's whole first chain, sub-proofs included, from the public files; compare with cp_verify's on both sizes
+plan-first-derived: | bootstrap upstream  ## derive a proof file's first chain, sub-proofs included, from the public files: compare its plan with cp_verify's, and its parameter bytes and the proof file's accounting with the bundled files
 	@python3 scripts/plan-first-reference.py accepted-proof full-size > build/plan-first-reference.txt
 	@.toolchain/bend/bin/bend scripts/plan_first_derived.bend > build/plan-first-derived.txt
-	@python3 scripts/plan-first-check.py build/plan-first-reference.txt < build/plan-first-derived.txt > build/plan-first-derived.cmp || { grep -v ' equal$$' build/plan-first-derived.cmp; exit 1; }
+	@grep -E '^(accepted-proof|full-size) (segment|first) ' build/plan-first-derived.txt | python3 scripts/plan-first-check.py build/plan-first-reference.txt > build/plan-first-derived.cmp || { grep -v ' equal$$' build/plan-first-derived.cmp; exit 1; }
 	@echo "plan-first-derived: $$(grep -c ' segment .* equal$$' build/plan-first-derived.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-first-derived.cmp) first chains derived from the public files equal cp_verify's"
+	@grep -E ' (proof\.first|accounting) ' build/plan-first-derived.txt | python3 scripts/plan-chains-check.py
 
 plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
 	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt
