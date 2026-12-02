@@ -217,7 +217,7 @@ Citation metadata lives in [`CITATION.cff`](CITATION.cff) (CFF 1.2.0):
 @software{abdelstark_flashprove_bend_verifier_2026,
   author  = {AbdelStark},
   title   = {flashprove-bend-verifier: A standalone CPU verifier for FlashProve inference proofs in Bend 2},
-  version = {0.1.0},
+  version = {0.1.1},
   year    = {2026},
   url     = {https://github.com/AbdelStark/flashprove-bend-verifier},
   license = {Apache-2.0}
