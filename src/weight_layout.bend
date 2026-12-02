@@ -83,8 +83,9 @@ def place(specs: List<&2, Spec>, +left: Nat, +cb: Nat, +rows: Nat) -> Placed:
     case s <> rest:
       +g = group_of(s, left, cb)
       +t = taken(g)
-      # shortcut: once above 2^22 rows the unit is refused (w-shape-mW), so stop multiplying.
-      +next = Bool.pick(Nat, Nat.is_gt(rows, most_rows()), rows, Nat.mul(rows, lam(g)))
+      # shortcut: once above 2^22 rows the unit is refused (w-shape-mW), so clamp to 2^22 + 1.
+      # Before clamping, rows <= 2^22 + 1 and lam(g) <= 2^24, so rows * lam(g) < 2^48.
+      +next = Nat.min(Nat.mul(rows, lam(g)), Nat.add(most_rows(), 1n))
       prepend(g, place(rest, Nat.sub(left, t), Nat.add(cb, t), next))
 
 def unit_of(+kind: Nat, +layer: Nat, +nd: Nat, +off: Nat, p: Placed) -> G.WeightUnit:
@@ -106,7 +107,7 @@ def push(k: UnitKind, +layer: Nat, +lk: Nat, a: Acc) -> Acc:
   match k a:
     case UnitKind{kind, nd, specs} Acc{us, +off}:
       +u = unit_of(kind, layer, nd, off, place(specs, lk, 0n, 1n))
-      Acc{u <> us, Nat.add(off, unit_rows(u))}
+      Acc{u <> us, Nat.min(Nat.add(off, unit_rows(u)), Nat.add(most_rows(), 1n))}
 
 def add_units(ks: List<&2, UnitKind>, +layer: Nat, +lk: Nat, a: Acc) -> Acc:
   match ks:
@@ -179,8 +180,9 @@ def pre_refusal(+nl: Nat, +d: Nat, +dh: Nat, +h: Nat, +g: Nat, +f: Nat, +fe: Nat
   +words = Nat.is_eq(nl, 0n) || Nat.is_gt(nl, 4096n) || outside(d) || outside(dh) || outside(g) || outside(h)
     || Nat.is_gt(g, Nat.div(16777216n, dh)) || Nat.is_gt(h, Nat.div(16777216n, dh))
     || outside(f) || (moe && (outside(fe) || outside(ne)))
+  +vc = Nat.min(v, 16777216n)
   Bool.pick(String, Nat.is_lt(v, 2n) || Nat.is_gt(v, 16777216n), "shape-V",
-  Bool.pick(String, Nat.is_gt(clog2(64n, Nat.is_lt(1n, v), v, 0n, 1n), w), "hid-vocab-cols",
+  Bool.pick(String, Nat.is_gt(clog2(64n, Nat.is_lt(1n, vc), vc, 0n, 1n), w), "hid-vocab-cols",
   Bool.pick(String, Nat.is_eq(w, 0n) || Nat.is_gt(w, 20n), "w-shape-lk",
   Bool.pick(String, Nat.is_ne(dd, 2048n) && Nat.is_ne(dd, 32n), "shape-D",
   Bool.pick(String, words, "shape-words", "")))))

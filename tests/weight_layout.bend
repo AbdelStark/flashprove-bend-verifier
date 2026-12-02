@@ -75,7 +75,9 @@ def refusals() -> String:
   WL.refusal(8n, 0n, 128n, 4n, 2n, 1024n, 512n, 4n, 512n, 2048n, 11n) ++ " " ++
   WL.refusal(8n, 512n, 8388608n, 4n, 33554433n, 1024n, 512n, 4n, 512n, 2048n, 11n) ++ " " ++
   WL.refusal(1000000n, 512n, 128n, 4n, 2n, 1024n, 512n, 4n, 512n, 2048n, 11n) ++ " " ++
-  WL.refusal(8n, 512n, 128n, 4n, 2n, 4194304n, 512n, 4n, 512n, 2048n, 11n) ++ " [" ++
+  WL.refusal(8n, 512n, 128n, 4n, 2n, 4194304n, 512n, 4n, 512n, 2048n, 11n) ++ " " ++
+  WL.refusal(1n, 4194303n, 1n, 1n, 1n, 16777215n, 16777215n, 16777215n, 2n, 2048n, 1n) ++ " " ++
+  WL.refusal(1n, 512n, 128n, 4n, 2n, 1024n, 512n, 4n, Nat.add(Nat.pow(2n, 47n), 1n), 2048n, 11n) ++ " [" ++
   WL.refusal(8n, 512n, 128n, 4n, 2n, 1024n, 512n, 4n, 512n, 2048n, 11n) ++ "] [" ++
   WL.refusal(48n, 5120n, 128n, 40n, 8n, 16384n, 8192n, 128n, 202048n, 2048n, 18n) ++ "]"
 
@@ -88,5 +90,5 @@ def main() -> IO(Unit):
     IO.print(line("full", WL.layout(48n, 5120n, 128n, 40n, 8n, 16384n, 8192n, 128n, 202048n, 2048n, 18n), full, Catalog.full()))
 
 #|small 66 59392 1 1
-#|shape-V hid-vocab-cols w-shape-lk shape-D shape-words shape-words shape-words w-shape-mW [] []
+#|shape-V hid-vocab-cols w-shape-lk shape-D shape-words shape-words shape-words w-shape-mW w-shape-mW shape-V [] []
 #|full 386 3076096 1 1

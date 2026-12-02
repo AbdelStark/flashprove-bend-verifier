@@ -155,7 +155,7 @@ plan-shapes-diff: build/plan-shapes-random | upstream  ## compare sizing from th
 
 plan-chains-check: | bootstrap upstream  ## derive the bundled configurations' chains in Bend and compare their parameter bytes with the bundled files
 	@.toolchain/bend/bin/bend scripts/plan_chains.bend > build/plan-chains.txt
-	@python3 scripts/plan-chains-check.py --expect-chains 24 --expect-accounting 4 < build/plan-chains.txt
+	@python3 scripts/plan-chains-check.py --expect-chains 24 --expect-accounting 4 --expect-stages key,leaf < build/plan-chains.txt
 
 plan-chains-diff: | bootstrap upstream  ## derive the chains of 6 changed configurations in Bend and compare them with the pinned cp_verify's
 	@python3 scripts/plan-chains-reference.py 3 > build/plan-chains-reference.txt
@@ -184,7 +184,7 @@ plan-first-derived: build/plan-first-reference.txt | bootstrap upstream  ## deri
 	@.toolchain/bend/bin/bend scripts/plan_first_derived.bend > build/plan-first-derived.txt
 	@grep -E '^(accepted-proof|full-size) (segment|first) ' build/plan-first-derived.txt | python3 scripts/plan-first-check.py --kinds segment,first build/plan-first-reference.txt > build/plan-first-derived.cmp || { grep -v ' equal$$' build/plan-first-derived.cmp; exit 1; }
 	@echo "plan-first-derived: $$(grep -c ' segment .* equal$$' build/plan-first-derived.cmp) segment plans and $$(grep -c ' first: .* equal$$' build/plan-first-derived.cmp) first chains derived from the public files equal cp_verify's"
-	@grep -E ' (proof\.first|accounting) ' build/plan-first-derived.txt | python3 scripts/plan-chains-check.py --expect-chains 4 --expect-accounting 4
+	@grep -E ' (proof\.first|accounting) ' build/plan-first-derived.txt | python3 scripts/plan-chains-check.py --expect-chains 4 --expect-accounting 4 --expect-stages request
 
 plan-shapes-soak: build/plan-shapes-random | upstream  ## the same on all 16 perturbations (about 2 minutes)
 	@python3 scripts/plan-shapes-reference.py 8 > build/plan-shapes-reference.txt
