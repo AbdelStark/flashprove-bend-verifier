@@ -73,6 +73,6 @@ The published examples contain proofs over synthetic weights at two model sizes.
 | `full-size` | 24–1023 | Yes | `YES` |
 | `full-size-clipped-gap` | 24–1023 | Yes | `WITHIN LIMITS: clipped-gap C=25856 theta=512 cap=1 s=15 sh=8` |
 
-A separate run generated a fresh commitment and a next-token-only proof for the small synthetic model. Both C++ and standalone Bend accepted token 301. The run record includes the proof digest and all four closing lines. [Fresh H100 proof](../research/fresh-proof.md)
+A separate run generated a fresh commitment and a next-token-only proof for the small synthetic model. Both C++ and standalone Bend accepted token 301. The run record includes the proof digest and all four closing lines. [Fresh H100 proof on `d1f53309`](../research/fresh-proof-2026-12-01-d1f53309.md) · [Earlier record](../research/fresh-proof.md)
 
 Each new component needs a case at its verification boundary. The altered-copy suites cover proof, key, leaf, request, token, configuration and caller ID. A transcript walk exercises the parser and openings. A whole call must also close the algebraic equations and pass the policy and coverage checks. [Assurance contract](assurance.md) · [Upstream theorem](https://github.com/anthropics/FlashProve/blob/9e2bdd8ff5bf9c62f18263d7dac189b0400b260c/lean/THEOREM.md)
