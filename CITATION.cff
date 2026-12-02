@@ -11,8 +11,8 @@ authors:
     alias: "AbdelStark"
 repository-code: "https://github.com/AbdelStark/flashprove-bend-verifier"
 license: Apache-2.0
-version: "0.1.0"
-date-released: "2026-12-01"
+version: "0.1.1"
+date-released: "2026-12-02"
 keywords:
   - ai-verification
   - verifiable-inference
