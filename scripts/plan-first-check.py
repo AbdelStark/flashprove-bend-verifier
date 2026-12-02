@@ -48,14 +48,19 @@ def main():
         elif words:
             ref[(fixture, " ".join(words[:-1]))] = words[-1]
     got = {}
+    bad = False
     for line in sys.stdin:
         words = line.split()
-        if len(words) >= 3:
-            key = (words[0], " ".join(words[1:-1]))
-            got[key] = got.get(key, "") + words[-1]
+        if not words:
+            continue
+        if len(words) < 3:
+            print(f"plan-first: stray output: {line.rstrip()}")
+            bad = True
+            continue
+        key = (words[0], " ".join(words[1:-1]))
+        got[key] = got.get(key, "") + words[-1]
     kinds = set(args.kinds.split(",")) if args.kinds else {tag.split()[0] for _, tag in got}
     expected = {k for k in ref if k[1].split()[0] in kinds}
-    bad = False
     for key in sorted(expected - set(got)):
         print(f"plan-first: {key[0]} {key[1]}: MISSING from Bend output")
         bad = True

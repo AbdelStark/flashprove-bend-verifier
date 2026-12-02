@@ -101,7 +101,7 @@ def against(reference):
     print(f"plan-chains-diff: {len(labels)} changed configurations: {same} chains equal the reference's, {refused} refused under the same name")
 
 
-def main(expect_chains=None, expect_accounting=None):
+def main(expect_chains=None, expect_accounting=None, expect_stages=None):
     bad = seen = accounted = 0
     chains = {}
     for line in sys.stdin.read().split("\n"):
@@ -119,7 +119,13 @@ def main(expect_chains=None, expect_accounting=None):
             mine = bytes.fromhex(data).decode().split("\n")
             mine = [l for l in mine if l]
             stages = {l.split()[1] if l.startswith("bound ") else l.split()[0] for l in mine}
-            theirs = [l for l in catalog(fixture) if l.split()[0] in stages or l.split()[1] in stages]
+            if expect_stages is not None and stages != expect_stages:
+                print(f"{fixture}: accounting stages differ: derived {sorted(stages)} vs expected {sorted(expect_stages)}")
+                bad += 1
+                accounted += 1
+                continue
+            target_stages = expect_stages if expect_stages is not None else stages
+            theirs = [l for l in catalog(fixture) if l.split()[0] in target_stages or l.split()[1] in target_stages]
             if not mine or sorted(mine) != sorted(theirs):
                 print(f"{fixture}: accounting differs:\n  derived {mine}\n  catalog {theirs}")
                 bad += 1
@@ -162,8 +168,10 @@ if __name__ == "__main__":
     ap.add_argument("--against", help="compare against a cp_verify reference file")
     ap.add_argument("--expect-chains", type=int, help="require this exact count of compared chains")
     ap.add_argument("--expect-accounting", type=int, help="require this exact count of accounting entries")
+    ap.add_argument("--expect-stages", help="comma-separated accounting stage names that must all be present")
     args = ap.parse_args()
     if args.against:
         against(args.against)
     else:
-        main(args.expect_chains, args.expect_accounting)
+        expect_stages = set(args.expect_stages.split(",")) if args.expect_stages else None
+        main(args.expect_chains, args.expect_accounting, expect_stages)
